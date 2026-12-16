@@ -795,13 +795,16 @@ async function garantiaPdf(id){await cargarPdf();const e=S.eq.get(id),cd=S.cl.ge
  d.setFillColor(...cel);d.rect(0,280,W,17,'F');d.setTextColor(...nav);d.setFontSize(9.5);d.setFont('helvetica','bold');d.text(LOCAL.nombre+' · '+LOCAL.dir+' · WhatsApp '+LOCAL.cel,W/2,289.5,{align:'center'});d.setFont('helvetica','normal');d.setFontSize(8);
  return{blob:d.output('blob'),nombre:'Garantia '+[e.modelo,last6(e.imei)].filter(Boolean).join(' ').replace(/[^\w ]/g,'')+'.pdf',e,cd}}
 let okId=null;
+const tc=s=>String(s||'').toLowerCase().replace(/(^|\s)\S/g,x=>x.toUpperCase());
+const eqLindo=e=>[(e.marca||'IPHONE')==='IPHONE'?'iPhone '+e.modelo:tc(e.marca)+' '+(e.modelo||''),e.gb?(/TB/.test(e.gb)?e.gb:e.gb+' GB'):'',tc(e.color)].filter(Boolean).join(' · ');
+const msgGar=(e,pn,url)=>`¡Hola${pn&&pn!=='Mostrador'?' '+pn:''}! 👋\nGracias por elegir *Karen Bariloche* 💙\n\n📱 *Tu equipo:* ${eqLindo(e)}\n🛡️ *Garantía:* ${garLbl(e.garantia_dias)}, válida hasta el *${fd(e.garantia_vence)}*\n\n`+(url?`📄 *Descargá tu certificado acá:*\n${url}\n\n`:`📄 Te adjuntamos tu certificado de garantía.\n\n`)+`Guardalo por cualquier consulta. ¡Que lo disfrutes! 😊\n\n📍 Francisco Pascacio 370 · Bariloche\n💬 WhatsApp 2944808071`;
 async function enviarGar(id,btn,num){const o=btn?btn.textContent:'';if(btn){btn.disabled=true;btn.textContent='Armando PDF…'}
  const e0=S.eq.get(id)||{},cd0=S.cl.get(e0.cliente_id)||{},nro=num||cd0.whatsapp,puedeLink=typeof window.__subirPdf==='function'&&waNum(nro);
  let win=null;if(puedeLink){try{win=window.open('','_blank');if(win)win.document.write('<p style="font:16px sans-serif;padding:20px">Preparando la garantía…</p>')}catch(er){win=null}}
  try{const {blob,nombre,e,cd}=await garantiaPdf(id);const pn=(e.cliente||'').split(' ')[0].toLowerCase().replace(/^./,x=>x.toUpperCase());
-  const msg=`¡Hola${pn&&pn!=='Mostrador'?' '+pn:''}! Gracias por tu compra en Karen Bariloche 🙌 Te enviamos la garantía de tu ${eqTxt(e)}${e.imei?' (IMEI '+e.imei+')':''}. Es válida hasta el ${fd(e.garantia_vence)}. Guardá este PDF por cualquier consulta.`;
+  const msg=msgGar(e,pn,'');
   if(puedeLink){if(btn)btn.textContent='Subiendo…';const url=await window.__subirPdf(blob,{cliente:e.cliente,imei:e.imei,id});
-   const wl=waLink(nro,`¡Hola${pn&&pn!=='Mostrador'?' '+pn:''}! Gracias por tu compra en Karen Bariloche 🙌\n\nTe enviamos la garantía oficial de tu ${eqTxt(e)}, válida hasta el ${fd(e.garantia_vence)}. La podés ver y descargar acá 👇\n${url}\n\nGuardala por cualquier consulta.`);
+   const wl=waLink(nro,msgGar(e,pn,url));
    if(id&&S.eq.has(id))retry(()=>db.doc('equipos/'+id).update({garantia_pdf:url,garantia_enviada:hoy()})).catch(()=>{});
    if(win){win.location.href=wl}else{location.href=wl}status('Se abrió el chat de '+(e.cliente||'')+' con la garantía: tocá Enviar en WhatsApp.');$('#dOk').open&&$('#dOk').close();return}
   const file=new File([blob],nombre,{type:'application/pdf'});
