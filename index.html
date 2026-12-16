@@ -5,7 +5,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Gestión KB</title>
 <link rel="icon" href="icon180.png"><link rel="apple-touch-icon" href="icon180.png">
-<meta name="theme-color" content="#75aadb">
+<meta name="theme-color" content="#0b2540">
+<meta name="kb-version" content="20261216183617">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700;800&display=swap" rel="stylesheet">
 <style>
@@ -1078,5 +1079,13 @@ button.g{background:#1f5fa8;border-color:#1f5fa8;color:#fff}button.g:hover{backg
 .rk{background:var(--card);color:var(--mut)}
 :focus-visible{outline-color:var(--pri)}
 </style>
+<script>
+/* se actualiza sola cuando hay una versión nueva */
+(()=>{const mia=document.querySelector('meta[name=kb-version]').content;let nueva=null;
+ const revisar=async()=>{try{const t=await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'}).then(r=>r.text());const m=t.match(/name="kb-version" content="(\d+)"/);if(m&&m[1]!==mia)nueva=m[1]}catch(e){}aplicar()};
+ const aplicar=()=>{if(!nueva||document.querySelector('dialog[open]')||(document.activeElement&&/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)&&document.activeElement.value))return;try{if(sessionStorage.getItem('kbv')===nueva)return;sessionStorage.setItem('kbv',nueva)}catch(e){}location.replace(location.pathname+'?v='+nueva+location.hash)};
+ if(/[?&]v=/.test(location.search)&&history.replaceState)history.replaceState(null,'',location.pathname+location.hash);
+ setTimeout(revisar,1500);setInterval(revisar,3*60*1000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)revisar()});document.addEventListener('close',aplicar,true)})();
+</script>
 </body>
 </html>
