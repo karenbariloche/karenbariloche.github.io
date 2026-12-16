@@ -93,6 +93,10 @@ tr.tot td{font-weight:800;border-top:2px solid var(--ink)}
 .chips span{background:var(--card);border-radius:10px;padding:6px 10px;font-size:14px}.chips b{font-weight:800}
 .more{margin-top:12px}
 h2{font-size:24px;margin:26px 0 12px}
+.duo{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px;margin-top:8px}.duo h3{font-size:18px;margin:14px 0 8px}
+.rk{display:inline-block;min-width:1.8em;height:1.8em;line-height:1.8em;text-align:center;border-radius:99px;background:var(--card);font-weight:800;margin-inline-end:6px}.rk.r1{background:#ffd84d;color:#222}.rk.r2{background:#d9e2ec;color:#222}.rk.r3{background:#f0c39a;color:#222}
+.bx{display:block;height:6px;border-radius:4px;background:var(--acc);margin-top:5px}.bx.u{background:#7b5cd6}
+.hm{text-align:center!important;font-weight:700}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
@@ -166,6 +170,13 @@ h2{font-size:24px;margin:26px 0 12px}
 <section id="v-resumen" hidden>
 <div class="bar"><label for="yR"><b>Año</b></label><select id="yR"></select><span class="sp"></span><button id="cpR">Copiar para Sheets</button></div>
 <div id="tR"></div>
+<h2>Qué se vende más</h2>
+<div class="bar"><select id="pE" aria-label="Período"><option value="">Todo el año</option></select><select id="tE" aria-label="Tipo"><option value="">Nuevos y seminuevos</option><option value="N">Solo nuevos</option><option value="U">Solo seminuevos</option></select></div>
+<div class="chips" id="kE"></div>
+<div id="tE1"></div>
+<h2>Unidades por modelo y mes</h2>
+<div id="tE2"></div>
+<div class="duo" id="tE3"></div>
 <h2>Gastos por categoría (en US$)</h2>
 <div id="tR3"></div>
 <h2>Cómo te pagaron (en US$)</h2>
@@ -571,7 +582,35 @@ function rResumen(){const y=$('#yR').value||String(new Date().getFullYear());con
  $('#tR3').innerHTML=cats.length?`<div class="scroll"><table><thead><tr><th>Mes</th>${cats.map(c=>`<th class="n">${esc(c)}</th>`).join('')}<th class="n">Total</th></tr></thead><tbody>${[...RES,T].map((r,i)=>`<tr class="${i===12?'tot':''}"><td>${esc(r.n)}</td>${cats.map(c=>`<td class="n">${r.gc[c]?usd(r.gc[c]):''}</td>`).join('')}<td class="n"><b>${r.gas?usd(r.gas):''}</b></td></tr>`).join('')}</tbody></table></div>`:'<p class="mut">Sin gastos cargados este año.</p>';
  $('#tR2').innerHTML=`<div class="scroll"><table><thead><tr><th>Mes</th>${keys.map(k=>`<th class="n">${esc(k)}</th>`).join('')}<th class="n">Total US$</th><th class="n">Pesos recibidos</th></tr></thead><tbody>${[...RES,T].map((r,i)=>`<tr class="${i===12?'tot':''}"><td>${esc(r.n)}</td>${keys.map(k=>`<td class="n">${r.met[k]?usd(r.met[k]):''}</td>`).join('')}<td class="n"><b>${usd(r.cob)}</b></td><td class="n">${r.ar?ars(r.ar):''}</td></tr>`).join('')}</tbody></table></div>`;
  const mx=Math.max(1,...RES.map(r=>Math.abs(r.g)));
+ rEstad(y);
  $('#gR').innerHTML=RES.map(r=>`<div style="display:grid;grid-template-columns:6.5em minmax(0,1fr) 7.5em;gap:10px;align-items:center;margin:5px 0"><span>${esc(r.n)}</span><span style="height:22px;border-radius:6px;background:${r.g<0?'var(--red)':'var(--acc)'};width:${r.g?Math.max(1,Math.abs(r.g)/mx*100):0}%"></span><span style="text-align:right;font-weight:700">${r.g?usd(r.g):''}</span></div>`).join('')}
+
+function rEstad(y){const sel=$('#pE');if(sel.options.length<13)MESES.forEach((n,i)=>sel.add(new Option(n,pad(i+1))));
+ const per=sel.value,tipo=$('#tE').value;
+ const nom=e=>(e.marca||'IPHONE')==='IPHONE'?'iPhone '+(e.modelo||'—'):tc(e.marca)+(e.modelo?' '+e.modelo:'');
+ const ord=e=>{if((e.marca||'IPHONE')!=='IPHONE')return 1000;const i=IPH.indexOf(e.modelo);return i<0?999:i};
+ let V=eqs().filter(e=>isVenta(e)&&(e.fecha_venta||'').startsWith(y));
+ if(tipo)V=V.filter(e=>tipo==='N'?esNuevo(e):!esNuevo(e));
+ const VP=per?V.filter(e=>e.fecha_venta.slice(5,7)===per):V;
+ const lbl=per?MESES[+per-1]+' '+y:'el año '+y;
+ if(!VP.length){$('#kE').innerHTML='';$('#tE1').innerHTML=`<div class="empty">No hay ventas en ${esc(lbl)}${tipo?' con ese filtro':''}.</div>`;$('#tE2').innerHTML='';$('#tE3').innerHTML='';return}
+ const gan=e=>(e.precio_venta||0)-(e.costo||0),dias=e=>e.fecha_ingreso&&e.fecha_venta?Math.max(0,Math.round((new Date(e.fecha_venta)-new Date(e.fecha_ingreso))/864e5)):null;
+ const nN=VP.filter(esNuevo).length,nU=VP.length-nN,fac=VP.reduce((a,e)=>a+(e.precio_venta||0),0),gt=VP.reduce((a,e)=>a+gan(e),0);
+ const ds=VP.map(dias).filter(d=>d!=null),dp=ds.length?Math.round(ds.reduce((a,b)=>a+b,0)/ds.length):null;
+ const G={};VP.forEach(e=>{const k=nom(e);const g=G[k]||(G[k]={k,o:ord(e),n:0,nu:0,us:0,fac:0,gan:0,d:[]});g.n++;esNuevo(e)?g.nu++:g.us++;g.fac+=e.precio_venta||0;g.gan+=gan(e);const d=dias(e);if(d!=null)g.d.push(d)});
+ const L=Object.values(G).sort((a,b)=>b.n-a.n||b.gan-a.gan||a.o-b.o),mx=L[0].n;
+ const top=L[0],best=[...L].sort((a,b)=>b.gan/b.n-a.gan/a.n)[0];
+ $('#kE').innerHTML=`<span>Vendidos en ${esc(lbl)}: <b>${VP.length}</b></span>${tipo?'':`<span>Nuevos: <b>${nN}</b> (${Math.round(nN/VP.length*100)}%)</span><span>Seminuevos: <b>${nU}</b> (${Math.round(nU/VP.length*100)}%)</span>`}<span>Más vendido: <b>${esc(top.k)}</b> (${top.n})</span><span>Más ganancia por equipo: <b>${esc(best.k)}</b> (${usd(best.gan/best.n)})</span><span>Precio promedio: <b>${usd(fac/VP.length)}</b></span><span>Ganancia promedio: <b>${usd(gt/VP.length)}</b></span>${dp!=null?`<span>Tarda en venderse: <b>${dp} días</b> promedio</span>`:''}`;
+ $('#tE1').innerHTML=`<div class="scroll"><table><thead><tr><th>Modelo</th><th class="n">Vendidos</th><th class="n">Nuevos</th><th class="n">Seminuevos</th><th class="n">% de ventas</th><th class="n">Facturado</th><th class="n">Ganancia</th><th class="n">Ganancia x equipo</th><th class="n">Días en stock</th></tr></thead><tbody>${L.map((g,i)=>`<tr><td><span class="rk ${i<3?'r'+(i+1):''}">${i+1}</span><b>${esc(g.k)}</b><span class="bx" style="width:${Math.max(4,g.n/mx*100)}%"></span></td><td class="n"><b>${g.n}</b></td><td class="n">${g.nu||''}</td><td class="n">${g.us||''}</td><td class="n">${Math.round(g.n/VP.length*100)}%</td><td class="n">${usd(g.fac)}</td><td class="n ${g.gan<0?'neg':''}">${usd(g.gan)}</td><td class="n">${usd(g.gan/g.n)}</td><td class="n">${g.d.length?Math.round(g.d.reduce((a,b)=>a+b,0)/g.d.length):'—'}</td></tr>`).join('')}<tr class="tot"><td>Total</td><td class="n">${VP.length}</td><td class="n">${nN||''}</td><td class="n">${nU||''}</td><td class="n">100%</td><td class="n">${usd(fac)}</td><td class="n">${usd(gt)}</td><td class="n">${usd(gt/VP.length)}</td><td class="n">${dp??'—'}</td></tr></tbody></table></div>`;
+ /* modelo x mes (siempre el año) */
+ const M={};V.forEach(e=>{const k=nom(e);(M[k]||(M[k]={k,o:ord(e),m:Array(12).fill(0),t:0}));M[k].m[+e.fecha_venta.slice(5,7)-1]++;M[k].t++});
+ const LM=Object.values(M).sort((a,b)=>b.t-a.t||a.o-b.o),tm=Array(12).fill(0);LM.forEach(g=>g.m.forEach((c,i)=>tm[i]+=c));const cm=Math.max(1,...LM.flatMap(g=>g.m));
+ const cel=c=>c?`<td class="n hm" style="background:rgba(31,111,184,${(.1+.55*c/cm).toFixed(2)});color:${c/cm>.6?'#fff':'inherit'}">${c}</td>`:'<td class="n hm mut">·</td>';
+ $('#tE2').innerHTML=`<div class="scroll"><table><thead><tr><th>Modelo</th>${MESES.map(n=>`<th class="n hm">${esc(n.slice(0,3))}</th>`).join('')}<th class="n">Total</th></tr></thead><tbody>${LM.map(g=>`<tr><td><b>${esc(g.k)}</b></td>${g.m.map(cel).join('')}<td class="n"><b>${g.t}</b></td></tr>`).join('')}<tr class="tot"><td>Total</td>${tm.map(c=>`<td class="n hm">${c||''}</td>`).join('')}<td class="n">${V.length}</td></tr></tbody></table></div>`;
+ /* capacidad y color */
+ const cuenta=f=>{const o={};VP.forEach(e=>{const k=f(e)||'—';o[k]=(o[k]||0)+1});return Object.entries(o).sort((a,b)=>b[1]-a[1])};
+ const mini=(t,l)=>`<div><h3>${t}</h3><table><tbody>${l.map(([k,n])=>`<tr><td>${esc(k)}<span class="bx" style="width:${Math.max(4,n/l[0][1]*100)}%"></span></td><td class="n"><b>${n}</b></td><td class="n mut">${Math.round(n/VP.length*100)}%</td></tr>`).join('')}</tbody></table></div>`;
+ $('#tE3').innerHTML=mini('Por capacidad',cuenta(e=>e.gb?(/TB/.test(e.gb)?e.gb:e.gb+' GB'):''))+mini('Por color',cuenta(e=>tc(e.color||'')))+(tipo?'':mini('Seminuevos por batería',cuenta(e=>esNuevo(e)?null:e.bateria).filter(([k])=>k!=='—')))}
 
 /* ---------- pestañas y filtros ---------- */
 const TABS=['senas','fallados','frenados','stock','ventas','cobros','clientes','vouchers','gastos','resumen'];
@@ -585,7 +624,7 @@ TINFO.forEach(([k,n,c,d])=>{const s=$('#v-'+k);s.style.setProperty('--tc',c);s.i
 $$('.kp a').forEach(a=>{const t=TINFO.find(x=>x[0]===a.dataset.i);a.style.setProperty('--tc',t[2]);a.querySelector('i').innerHTML=svg(t[0])});
 addEventListener('hashchange',()=>{$('#qG').value='';showTab()});showTab();
 $('#qG').addEventListener('input',render);
-['#fM','#mX','#fF','#fS','#mV','#mC','#mG','#yR','#fW'].forEach(s=>$(s).addEventListener('input',e=>{e.target.dataset.v=e.target.value;S.lim=300;render()}));
+['#fM','#mX','#fF','#fS','#mV','#mC','#mG','#yR','#fW','#pE','#tE'].forEach(s=>$(s).addEventListener('input',e=>{e.target.dataset.v=e.target.value;S.lim=300;render()}));
 $('#dolar').addEventListener('change',async()=>{const v=num($('#dolar').value);if(!v||!need())return;try{await retry(()=>db.doc('config/dolar').set({valor:v,fecha:hoy()}));S.dolar={valor:v,fecha:hoy()};render()}catch(e){status(msgErr(e))}});
 
 /* ---------- líneas de pago ---------- */
