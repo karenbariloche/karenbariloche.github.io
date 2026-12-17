@@ -6,7 +6,7 @@
 <title>Gestión KB</title>
 <link rel="icon" href="icon180.png"><link rel="apple-touch-icon" href="icon180.png">
 <meta name="theme-color" content="#0b2540">
-<meta name="kb-version" content="20261216190508">
+<meta name="kb-version" content="20261216213931">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700;800&display=swap" rel="stylesheet">
 <style>
@@ -149,11 +149,11 @@ h2{font-size:24px;margin:26px 0 12px}
 <div id="tCj"></div>
 </section>
 <section id="v-capital" hidden>
-<div class="bar"><span class="mut" id="capF"></span><span class="sp"></span><button id="bCapIni">Saldo inicial</button><button class="g" id="bCapMov">+ Retiro / aporte / ajuste</button></div>
+<div class="bar"><span class="mut" id="capF"></span><span class="sp"></span><button id="bCapIni">Saldo inicial</button><button class="g" id="bCapMov">+ Movimiento de plata</button></div>
 <div id="capK"></div>
 <h2>Mes a mes</h2>
 <div id="capT"></div>
-<h2>Retiros, aportes y ajustes</h2>
+<h2>Retiros, aportes, pases y ajustes</h2>
 <div id="capM"></div>
 </section>
 <section id="v-cobros" hidden>
@@ -240,6 +240,7 @@ textarea{min-height:180px;font-family:ui-monospace,monospace;font-size:14px}
 <label class="f">IMEI<input name="imei" inputmode="numeric"></label>
 <label class="f">Proveedor<input name="proveedor" list="lProv"></label>
 <label class="f">Costo (US$)<input name="costo" inputmode="decimal" required></label>
+<label class="f">Se pagó con<select name="pago_cuenta"><option value="EFECTIVO">Efectivo</option><option value="BANCO">Banco / transferencia</option><option value="PROVEEDOR">A cuenta del proveedor (fiado)</option><option value="INICIAL">Ya era mío (stock inicial)</option></select></label>
 <label class="f">Estado<select name="estado"><option>EN STOCK</option><option>RESERVADO</option><option>SERVICE</option><option>VENDIDO</option><option>FALLADO</option><option>DEVUELTO</option><option>BAJA</option></select></label>
 </div>
 <div class="grid" id="eqVenta">
@@ -345,27 +346,28 @@ textarea{min-height:180px;font-family:ui-monospace,monospace;font-size:14px}
 
 <dialog id="dCap"><form method="dialog" id="fCap">
 <h3>Saldo inicial del negocio</h3>
-<p class="mut">Todo en dólares. Contá lo que tenés <b>al empezar el día</b> que elijas: desde ese día se suman las ganancias y se restan los gastos.</p>
+<p class="mut">Todo en dólares, contado <b>al empezar el día</b> que elijas. Desde ese día el sistema va sumando cobros y restando compras, gastos y retiros en cada cuenta.</p>
 <div class="grid">
 <label class="f">Fecha del saldo<input type="date" name="fecha" required></label>
 <label class="f">Efectivo (US$)<input name="efectivo" inputmode="decimal" placeholder="0"></label>
-<label class="f">Cuentas bancarias (US$)<input name="bancos" inputmode="decimal" placeholder="0"></label>
-<label class="f">Disponible en el proveedor (US$)<input name="proveedor" inputmode="decimal" placeholder="0"></label>
+<label class="f">Bancos (US$)<input name="bancos" inputmode="decimal" placeholder="0"></label>
+<label class="f">Saldo con el proveedor (US$)<input name="proveedor" inputmode="decimal" placeholder="0 · negativo si le debés"></label>
 </div>
-<p class="mut" style="margin-top:-4px">Si le debés al proveedor, poné el número en negativo (por ejemplo -2000).</p>
 <div class="box" id="capCalc"></div>
 <div class="err" id="eCap"></div>
 <div class="ft"><button type="button" data-close>Cancelar</button><button class="g" type="submit">Guardar</button></div>
 </form></dialog>
 <dialog id="dCm"><form method="dialog" id="fCm">
-<h3 id="hCm">Retiro, aporte o ajuste</h3>
+<h3 id="hCm">Movimiento de plata</h3>
 <div class="grid">
 <label class="f">Fecha<input type="date" name="fecha" required></label>
-<label class="f">Tipo<select name="tipo"><option value="RETIRO">Retiro de socios (resta)</option><option value="APORTE">Aporte de capital (suma)</option><option value="AJUSTE+">Ajuste a favor (suma)</option><option value="AJUSTE-">Ajuste en contra (resta)</option></select></label>
+<label class="f">Tipo<select name="tipo"><option value="RETIRO">Retiro de socios (resta)</option><option value="APORTE">Aporte de capital (suma)</option><option value="TRANSF">Pasar plata de una cuenta a otra</option><option value="AJUSTE+">Ajuste a favor (suma)</option><option value="AJUSTE-">Ajuste en contra (resta)</option></select></label>
+<label class="f"><span id="lCta">Cuenta</span><select name="cuenta"><option value="EFECTIVO">Efectivo</option><option value="BANCO">Bancos</option><option value="PROVEEDOR">Proveedor</option></select></label>
+<label class="f" id="lDest">Hacia<select name="destino"><option value="BANCO">Bancos</option><option value="EFECTIVO">Efectivo</option><option value="PROVEEDOR">Proveedor</option></select></label>
 <label class="f">Importe (US$)<input name="importe" inputmode="decimal" required></label>
 <label class="f">Detalle<input name="nota" placeholder="Opcional"></label>
 </div>
-<p class="mut">Los gastos del local se cargan en Gastos. Acá va la plata que sacan o ponen los socios, o una corrección después de contar la plata.</p>
+<p class="mut" id="cmAy">Los gastos del local se cargan en Gastos. Acá va la plata que sacan o ponen los socios, los pases entre cuentas (depositar efectivo, pagarle al proveedor) o una corrección después de contar la plata.</p>
 <div class="err" id="eCm"></div>
 <div class="ft"><button type="button" data-close>Cancelar</button><button class="g" type="submit">Guardar</button></div>
 </form></dialog>
@@ -390,6 +392,7 @@ textarea{min-height:180px;font-family:ui-monospace,monospace;font-size:14px}
 <label class="f">Moneda<select name="moneda"><option value="ARS">Pesos</option><option value="USD">Dólares</option></select></label>
 <label class="f">Importe<input name="importe" inputmode="decimal" required></label>
 <label class="f" id="gCotL">Cotización<input name="cotizacion" inputmode="decimal"></label>
+<label class="f">Se pagó con<select name="cuenta"><option value="EFECTIVO">Efectivo</option><option value="BANCO">Banco / transferencia</option></select></label>
 </div>
 <div class="box" id="gUsd"></div>
 <div class="err" id="eGas"></div>
@@ -427,6 +430,7 @@ textarea{min-height:180px;font-family:ui-monospace,monospace;font-size:14px}
 <div class="grid">
 <label class="f">Proveedor<input name="prov" list="lProv" placeholder="Para todas las filas"></label>
 <label class="f">Fecha de ingreso<input type="date" name="fecha"></label>
+<label class="f">Se pagó con<select name="pago"><option value="EFECTIVO">Efectivo</option><option value="BANCO">Banco / transferencia</option><option value="PROVEEDOR">A cuenta del proveedor (fiado)</option><option value="INICIAL">Ya era mío (stock inicial)</option></select></label>
 <label class="f">Tipo / marca<select name="marca"><option>IPHONE</option><option>MACBOOK</option><option>WATCH</option><option>ACCESORIO</option><option>IPAD</option><option>IMAC</option><option>SAMSUNG</option><option>OTROS</option></select></label>
 </div>
 <textarea id="bTx" placeholder="FECHA	MODELO	GB	COLOR	%	IMEI	$ COMPRA
@@ -650,53 +654,79 @@ function rResumen(){const y=$('#yR').value||String(new Date().getFullYear());con
 
 /* ---------- capital ---------- */
 const STK=['EN STOCK','RESERVADO','SERVICE','FALLADO'];
-const salida=e=>e.estado==='BAJA'?e.baja_fecha:(e.estado==='VENDIDO'?e.fecha_venta:null);
-const stockAl=F=>eqs().filter(e=>e.fecha_ingreso&&e.fecha_ingreso<F&&e.estado!=='DEVUELTO'&&!(salida(e)&&salida(e)<F)).reduce((a,e)=>a+(e.costo||0),0);
+const CTAS=['EFECTIVO','BANCO','PROVEEDOR'],CTAN={EFECTIVO:'Efectivo',BANCO:'Bancos',PROVEEDOR:'Proveedor'};
+const MET_CTA={'USD':'EFECTIVO','Pesos':'EFECTIVO','Transferencia':'BANCO','Tranf USD':'BANCO','Tarjeta':'BANCO'};
+const PAGON={EFECTIVO:'Efectivo',BANCO:'Banco / transferencia',PROVEEDOR:'A cuenta del proveedor (fiado)',INICIAL:'Ya era mío (stock inicial)'};
+const salida=e=>e.estado==='BAJA'||e.estado==='DEVUELTO'?e.baja_fecha:(e.estado==='VENDIDO'?e.fecha_venta:null);
+const esIni=(e,F)=>e.fecha_ingreso&&(e.fecha_ingreso<F||(e.pago_cuenta==='INICIAL'&&!e.canje));
+const stockAl=F=>eqs().filter(e=>esIni(e,F)&&!(salida(e)&&salida(e)<F)).reduce((a,e)=>a+(e.costo||0),0);
+const stockEn=D=>eqs().filter(e=>e.fecha_ingreso&&e.fecha_ingreso<D&&!(salida(e)&&salida(e)<D)).reduce((a,e)=>a+(e.costo||0),0);
 const stockHoy=()=>eqs().filter(e=>STK.includes(e.estado)).reduce((a,e)=>a+(e.costo||0),0);
-const movSig=m=>(m.tipo==='RETIRO'||m.tipo==='AJUSTE-'?-1:1)*(m.importe||0);
-const MOVN={RETIRO:'Retiro de socios',APORTE:'Aporte de capital','AJUSTE+':'Ajuste a favor','AJUSTE-':'Ajuste en contra'};
+const movSig=m=>m.tipo==='TRANSF'?0:(m.tipo==='RETIRO'||m.tipo==='AJUSTE-'?-1:1)*(m.importe||0);
+const MOVN={RETIRO:'Retiro de socios',APORTE:'Aporte de capital','AJUSTE+':'Ajuste a favor','AJUSTE-':'Ajuste en contra',TRANSF:'Pase entre cuentas'};
+const ctaGas=g=>g.cuenta==='BANCO'?'BANCO':'EFECTIVO';
+const ctaEq=e=>CTAS.includes(e.pago_cuenta)?e.pago_cuenta:'EFECTIVO';
+/* ganancia (para control) */
 function capPeriodo(F,pre){const E=eqs(),P=pgs(),en=d=>d&&d>=F&&d.startsWith(pre);
  const ven=E.filter(e=>isVenta(e)&&en(e.fecha_venta));const vb=ven.reduce((a,e)=>a+(e.precio_venta||0)-(e.costo||0),0);
  const vou=P.filter(p=>p.metodo==='Voucher'&&en(p.fecha)).reduce((a,p)=>a+(p.importe_usd||0),0);
  const gt=gas().filter(g=>en(g.fecha)).reduce((a,g)=>a+(g.importe_usd||0),0);
  const fal=E.reduce((a,e)=>a+((e.cambio&&e.estado==='VENDIDO'&&en(e.fecha_venta))||(e.estado==='BAJA'&&en(e.baja_fecha))?(e.costo||0):0),0);
  const spd=P.filter(p=>p.sena_perdida&&en(p.fecha)).reduce((a,p)=>a+(p.importe_usd||0),0);
- const mov=((S.cap&&S.cap.movs)||[]).filter(m=>en(m.fecha)).reduce((a,m)=>a+movSig(m),0);
  const cj=canjes().filter(e=>en(e.canje_fecha)).reduce((a,e)=>a+cjDif(e),0);
+ const mov=((S.cap&&S.cap.movs)||[]).filter(m=>en(m.fecha)).reduce((a,m)=>a+movSig(m),0);
  const neta=vb-vou-gt-fal+spd+cj;return{n:ven.length,vb,vou,gt,fal,spd,cj,neta,mov}}
+/* plata que entra y sale de cada cuenta */
+function flujos(F,pre){const en=d=>d&&d>=F&&d.startsWith(pre),z=()=>({EFECTIVO:0,BANCO:0,PROVEEDOR:0});
+ const cob=z(),com=z(),gs=z(),mv=z(),dev=z();
+ pgs().forEach(p=>{const c=MET_CTA[p.metodo];if(c&&en(p.fecha))cob[c]+=p.importe_usd||0});
+ eqs().forEach(e=>{if(!e.canje&&e.pago_cuenta!=='INICIAL'&&en(e.fecha_ingreso))com[ctaEq(e)]+=e.costo||0;if(e.estado==='DEVUELTO'&&en(e.baja_fecha))dev.PROVEEDOR+=e.costo||0});
+ gas().forEach(g=>{if(en(g.fecha))gs[ctaGas(g)]+=g.importe_usd||0});
+ ((S.cap&&S.cap.movs)||[]).forEach(m=>{if(!en(m.fecha))return;const c=CTAS.includes(m.cuenta)?m.cuenta:'EFECTIVO';
+  if(m.tipo==='TRANSF'){mv[c]-=m.importe||0;mv[CTAS.includes(m.destino)?m.destino:'BANCO']+=m.importe||0}else mv[c]+=movSig(m)});
+ const neto={};CTAS.forEach(c=>neto[c]=cob[c]-com[c]-gs[c]+mv[c]+dev[c]);
+ const sum=o=>CTAS.reduce((a,c)=>a+o[c],0);
+ return{cob,com,gs,mv,dev,neto,tCob:sum(cob),tCom:sum(com),tGas:sum(gs),tMov:CTAS.reduce((a,c)=>a+mv[c],0)}}
 function rCapital(){const C=S.cap;
- if(!C||!C.fecha){$('#capF').textContent='';$('#capK').innerHTML=`<div class="empty"><b>Todavía no cargaste el saldo inicial.</b><br>Poné cuánto tenés hoy en efectivo, en los bancos y en el proveedor (en dólares). La mercadería en stock se suma sola al costo.<br><br><button class="g" id="bCapIni2">Cargar saldo inicial</button></div>`;$('#capT').innerHTML='';$('#capM').innerHTML='';$('#bCapMov').disabled=true;$('#bCapIni2').onclick=abrirCap;return}
+ if(!C||!C.fecha){$('#capF').textContent='';$('#capK').innerHTML=`<div class="empty"><b>Todavía no cargaste el saldo inicial.</b><br>Poné cuánto tenés en efectivo y en los bancos (en dólares). La mercadería se toma sola de lo que tenés cargado en Stock, al costo.<br><br><button class="g" id="bCapIni2">Cargar saldo inicial</button></div>`;$('#capT').innerHTML='';$('#capM').innerHTML='';$('#bCapMov').disabled=true;$('#bCapIni2').onclick=abrirCap;return}
  $('#bCapMov').disabled=false;
- const F=C.fecha,plataIni=(C.efectivo||0)+(C.bancos||0)+(C.proveedor||0),merIni=stockAl(F),ini=plataIni+merIni;
+ const F=C.fecha,I={EFECTIVO:C.efectivo||0,BANCO:C.bancos||0,PROVEEDOR:C.proveedor||0},merIni=stockAl(F),liqIni=I.EFECTIVO+I.BANCO,patIni=merIni+liqIni+I.PROVEEDOR;
  $('#capF').textContent='Saldo inicial al '+fd(F);
+ const FT=flujos(F,''),A={};CTAS.forEach(c=>A[c]=I[c]+FT.neto[c]);
+ const mer=stockHoy(),nMer=eqs().filter(e=>STK.includes(e.estado)).length,liq=A.EFECTIVO+A.BANCO,pat=mer+liq+A.PROVEEDOR,usaProv=I.PROVEEDOR||A.PROVEEDOR||FT.com.PROVEEDOR;
+ const T=capPeriodo(F,''),capG=patIni+T.neta+T.mov,dif=pat-capG;
+ const sinPago=eqs().filter(e=>!e.canje&&e.fecha_ingreso>=F&&!e.pago_cuenta).length;
+ const card=(t,v,s,c='')=>`<div class="ck ${c}"><span>${t}</span><b class="${v<0?'neg':''}">${usd(v)}</b>${s?`<small>${s}</small>`:''}</div>`;
+ const vr=x=>`${x>=0?'+':''}${usd(x)}`;
+ $('#capK').innerHTML=`<div class="ckg">
+  <div class="ck big"><span>Patrimonio total del negocio</span><b>${usd(pat)}</b><small>Mercadería ${usd(mer)} + dinero disponible ${usd(liq)}${usaProv?` ${A.PROVEEDOR<0?'−':'+'} ${A.PROVEEDOR<0?'deuda':'saldo'} con proveedor ${usd(Math.abs(A.PROVEEDOR))}`:''} · ${vr(pat-patIni)} desde el ${fd(F)}</small></div>
+ </div>
+ <div class="capdos">
+  <div class="cgrp mer"><h3>Capital en mercadería</h3><div class="ckg">${card('Valor de la mercadería (al costo)',mer,`${nMer} ${nMer===1?'equipo':'equipos'} en stock, reservados, en service o en reclamo · inicial ${usd(merIni)}`)}</div>
+   <p class="mut">Baja cuando vendés (sale el costo del equipo) y sube cuando comprás. Los gastos no la tocan.</p></div>
+  <div class="cgrp liq"><h3>Dinero disponible (capital líquido)</h3><div class="ckg">${card('Efectivo',A.EFECTIVO,`Inicial ${usd(I.EFECTIVO)} · ${vr(FT.neto.EFECTIVO)}`)}${card('Bancos',A.BANCO,`Inicial ${usd(I.BANCO)} · ${vr(FT.neto.BANCO)}`)}${card('Total líquido',liq,'Efectivo + bancos','tot')}${usaProv?card(A.PROVEEDOR<0?'Deuda con el proveedor':'Saldo a favor en el proveedor',A.PROVEEDOR,`Inicial ${usd(I.PROVEEDOR)} · compras a cuenta −${usd(FT.com.PROVEEDOR)}`):''}</div>
+   <p class="mut">Entran los cobros (efectivo y pesos → efectivo; transferencias y tarjetas → bancos). Salen las compras de mercadería, los gastos y los retiros, de la cuenta que elijas al cargarlos.</p></div>
+ </div>
+ ${A.EFECTIVO<0||A.BANCO<0?`<p class="warn">Una cuenta quedó en negativo. Revisá que el saldo inicial y la forma de pago de las compras y gastos estén bien cargados.</p>`:''}
+ ${sinPago?`<p class="warn">${sinPago} ${sinPago===1?'equipo ingresado':'equipos ingresados'} desde el ${fd(F)} sin decir con qué se pagaron: se tomaron como pagados en efectivo. Podés cambiarlo en Stock → Editar → “Se pagó con”.</p>`:''}
+ ${Math.abs(dif)>=1?`<p class="warn">Control: hay ${usd(Math.abs(dif))} que no cuadran entre la ganancia del período y la plata + mercadería. Suele ser un cobro o un pago sin registrar. Contá la plata y, si hace falta, cargá un ajuste.</p>`:''}`;
  const hasta=hoy().slice(0,7),meses=[];let [yy,mm]=F.slice(0,7).split('-').map(Number);
  while(true){const k=yy+'-'+pad(mm);if(k>hasta)break;meses.push(k);if(++mm>12){mm=1;yy++}}
- let cap=ini;const R=meses.map(k=>{const r=capPeriodo(F,k);r.k=k;r.ini=cap;cap+=r.neta+r.mov;r.fin=cap;return r});
- const T=capPeriodo(F,''),hoyC=ini+T.neta+T.mov,mer=stockHoy(),plata=hoyC-mer;
- const card=(t,v,s,c='')=>`<div class="ck ${c}"><span>${t}</span><b class="${v<0?'neg':''}">${usd(v)}</b>${s?`<small>${s}</small>`:''}</div>`;
- $('#capK').innerHTML=`<div class="ckg">
-  <div class="ck big"><span>Capital hoy</span><b>${usd(hoyC)}</b><small>${hoyC>=ini?'+':''}${usd(hoyC-ini)} desde el ${fd(F)}${ini>0?` (${hoyC>=ini?'+':''}${Math.round((hoyC-ini)/ini*100)}%)`:''}</small></div>
-  ${card('Saldo inicial',ini,`Efectivo ${usd(C.efectivo||0)} · Bancos ${usd(C.bancos||0)} · Proveedor ${usd(C.proveedor||0)} · Mercadería ${usd(merIni)}`)}
-  ${card('Ganancia de ventas',T.vb-T.vou,`${T.n} ${T.n===1?'equipo vendido':'equipos vendidos'}${T.vou?' · vouchers −'+usd(T.vou):''}`,'up')}
-  ${card('Gastos',-T.gt,'Alquiler, publicidad y otros','dn')}
-  ${T.cj?card('Diferencia de canjes',T.cj,'Costo del proveedor menos valor de toma',T.cj<0?'dn':'up'):''}
-  ${T.fal||T.spd?card('Fallas y señas',T.spd-T.fal,`Fallas −${usd(T.fal)}${T.spd?' · señas perdidas +'+usd(T.spd):''}`,T.spd-T.fal<0?'dn':'up'):''}
-  ${card('Retiros y aportes',T.mov,'Plata que sacaron o pusieron los socios',T.mov<0?'dn':'up')}
- </div>
- <h2>Dónde está el capital hoy</h2>
- <div class="ckg">${card('Mercadería en stock (al costo)',mer,`${eqs().filter(e=>STK.includes(e.estado)).length} equipos en stock, reservados, en service o en reclamo`)}${card('Plata: efectivo + bancos + proveedor',plata,'Calculado: capital menos mercadería. Contá la plata y, si no coincide, cargá un ajuste.')}</div>`;
- const cols=[['Capital al empezar',r=>usd(r.ini),1,'ini'],['Ganancia ventas',r=>r.vb?usd(r.vb):'',1],['Vouchers',r=>r.vou?'−'+usd(r.vou):'',T.vou],['Gastos',r=>r.gt?'−'+usd(r.gt):'',T.gt],['Fallas',r=>r.fal?'−'+usd(r.fal):'',T.fal],['Señas perdidas',r=>r.spd?usd(r.spd):'',T.spd],['Dif. canjes',r=>r.cj?(r.cj>0?'+':'')+usd(r.cj):'',T.cj,r=>r.cj<0?'neg':r.cj>0?'pos':''],['Ganancia neta',r=>usd(r.neta),1,r=>r.neta<0?'neg':'pos'],['Retiros / aportes',r=>r.mov?usd(r.mov):'',(C.movs||[]).length,r=>r.mov<0?'neg':''],['Capital al cerrar',r=>`<b>${usd(r.fin)}</b>`,1]].filter(c=>c[2]);
- const tr=(r,nom,cl='')=>`<tr class="${cl}"><td style="white-space:nowrap">${nom}</td>${cols.map(c=>`<td class="n ${typeof c[3]==='function'?c[3](r):''}">${c[1](r)}</td>`).join('')}</tr>`;
- $('#capT').innerHTML=`<div class="scroll"><table><thead><tr><th>Mes</th>${cols.map(c=>`<th class="n">${c[0]}</th>`).join('')}</tr></thead><tbody>${R.map(r=>tr(r,esc(MESES[+r.k.slice(5)-1]+' '+r.k.slice(0,4))+(r.k===F.slice(0,7)&&F.slice(8)!=='01'?`<div class="mut">desde el ${fd(F)}</div>`:''))).join('')}${tr({...T,ini,fin:hoyC},'Total','tot')}</tbody></table></div>`;
+ const S0={...I};const R=meses.map(k=>{const fl=flujos(F,k),g=capPeriodo(F,k);CTAS.forEach(c=>S0[c]+=fl.neto[c]);const [a,b]=k.split('-').map(Number),sig=b===12?(a+1)+'-01-01':a+'-'+pad(b+1)+'-01';
+  const m=k===hasta?mer:stockEn(sig);return{k,fl,g,ef:S0.EFECTIVO,bc:S0.BANCO,pv:S0.PROVEEDOR,m,pat:m+S0.EFECTIVO+S0.BANCO+S0.PROVEEDOR}});
+ const cols=[['Ganancia neta',r=>usd(r.g.neta),r=>r.g.neta<0?'neg':'pos'],['Cobros',r=>r.fl.tCob?'+'+usd(r.fl.tCob):''],['Compras mercadería',r=>r.fl.tCom?'−'+usd(r.fl.tCom):''],['Gastos',r=>r.fl.tGas?'−'+usd(r.fl.tGas):''],['Retiros / aportes',r=>{const x=r.fl.tMov;return x?usd(x):''},r=>r.fl.tMov<0?'neg':''],['Mercadería',r=>usd(r.m),null,'sepl'],['Efectivo',r=>usd(r.ef),r=>r.ef<0?'neg':''],['Bancos',r=>usd(r.bc),r=>r.bc<0?'neg':''],...(usaProv?[['Proveedor',r=>usd(r.pv),r=>r.pv<0?'neg':'']]:[]),['Patrimonio',r=>`<b>${usd(r.pat)}</b>`]];
+ $('#capT').innerHTML=`<div class="scroll"><table><thead><tr><th>Mes</th>${cols.map(c=>`<th class="n ${c[3]||''}">${c[0]}</th>`).join('')}</tr></thead><tbody>${R.map(r=>`<tr><td style="white-space:nowrap">${esc(MESES[+r.k.slice(5)-1]+' '+r.k.slice(0,4))}${r.k===F.slice(0,7)&&F.slice(8)!=='01'?`<div class="mut">desde el ${fd(F)}</div>`:''}</td>${cols.map(c=>`<td class="n ${c[2]?c[2](r):''} ${c[3]||''}">${c[1](r)}</td>`).join('')}</tr>`).join('')}</tbody></table></div><p class="mut">Las primeras columnas muestran lo que pasó en el mes; las de la derecha, cómo quedó cada saldo al cerrar el mes.</p>`;
  const M=[...(C.movs||[])].sort((a,b)=>(b.fecha||'').localeCompare(a.fecha||''));
- $('#capM').innerHTML=M.length?`<table class="stack"><thead><tr><th>Fecha</th><th>Tipo</th><th>Detalle</th><th class="n">Importe</th><th></th></tr></thead><tbody>${M.map(m=>`<tr><td>${fd(m.fecha)}${m.fecha<F?'<div class="mut">antes del saldo inicial: no cuenta</div>':''}</td><td>${esc(MOVN[m.tipo]||m.tipo)}</td><td>${esc(m.nota||'')}</td><td class="n ${movSig(m)<0?'neg':'pos'}">${usd(movSig(m))}</td><td><div class="act"><button data-ecm="${esc(m.id)}">Editar</button><button data-dcm="${esc(m.id)}">Borrar</button></div></td></tr>`).join('')}</tbody></table>`:'<p class="mut">Todavía no hay retiros, aportes ni ajustes.</p>'}
-function capCalc(){const f=$('#fCap'),F=f.fecha.value,pl=num(f.efectivo.value)+num(f.bancos.value)+num(f.proveedor.value),mer=F?stockAl(F):0;
- $('#capCalc').innerHTML=`Plata: <b>${usd(pl)}</b> + mercadería en stock al costo${F?' al '+fd(F):''}: <b>${usd(mer)}</b> (se calcula sola) = <b>Saldo inicial ${usd(pl+mer)}</b>`}
+ const ctaTxt=m=>m.tipo==='TRANSF'?`${CTAN[m.cuenta]||'Efectivo'} → ${CTAN[m.destino]||'Bancos'}`:CTAN[m.cuenta]||'Efectivo';
+ $('#capM').innerHTML=M.length?`<table class="stack"><thead><tr><th>Fecha</th><th>Tipo</th><th>Cuenta</th><th>Detalle</th><th class="n">Importe</th><th></th></tr></thead><tbody>${M.map(m=>`<tr><td>${fd(m.fecha)}${m.fecha<F?'<div class="mut">antes del saldo inicial: no cuenta</div>':''}</td><td>${esc(MOVN[m.tipo]||m.tipo)}</td><td>${esc(ctaTxt(m))}</td><td>${esc(m.nota||'')}</td><td class="n ${m.tipo==='TRANSF'?'':movSig(m)<0?'neg':'pos'}">${usd(m.tipo==='TRANSF'?m.importe:movSig(m))}</td><td><div class="act"><button data-ecm="${esc(m.id)}">Editar</button><button data-dcm="${esc(m.id)}">Borrar</button></div></td></tr>`).join('')}</tbody></table>`:'<p class="mut">Todavía no hay movimientos.</p>'}
+function capCalc(){const f=$('#fCap'),F=f.fecha.value,ef=num(f.efectivo.value),bc=num(f.bancos.value),pv=num(f.proveedor.value),mer=F?stockAl(F):0;
+ $('#capCalc').innerHTML=`<b>Mercadería</b> (se calcula sola desde Stock, al costo${F?', al '+fd(F):''}): <b>${usd(mer)}</b><br><b>Dinero disponible</b>: efectivo ${usd(ef)} + bancos ${usd(bc)} = <b>${usd(ef+bc)}</b>${pv?`<br><b>Proveedor</b>: ${usd(pv)}`:''}<br><b>Patrimonio inicial: ${usd(mer+ef+bc+pv)}</b>`}
 function abrirCap(){if(!need())return;const f=$('#fCap'),C=S.cap;f.reset();$('#eCap').textContent='';
  f.fecha.value=C&&C.fecha||hoy();for(const k of ['efectivo','bancos','proveedor'])f[k].value=C&&C[k]?C[k]:'';capCalc();$('#dCap').showModal()}
 let cmId=null;
-function abrirCm(id){if(!need())return;cmId=id;const f=$('#fCm'),m=id?(S.cap.movs||[]).find(x=>x.id===id):null;f.reset();$('#eCm').textContent='';$('#hCm').textContent=m?'Editar movimiento':'Retiro, aporte o ajuste';
- if(m){f.fecha.value=m.fecha;f.tipo.value=m.tipo;f.importe.value=m.importe;f.nota.value=m.nota||''}else f.fecha.value=hoy();$('#dCm').showModal()}
+function cmUI(){const f=$('#fCm'),tr=f.tipo.value==='TRANSF';$('#lDest').hidden=!tr;$('#lCta').textContent=tr?'Desde':'Cuenta';if(tr&&f.destino.value===f.cuenta.value)f.destino.value=f.cuenta.value==='BANCO'?'PROVEEDOR':'BANCO'}
+function abrirCm(id){if(!need())return;cmId=id;const f=$('#fCm'),m=id?(S.cap.movs||[]).find(x=>x.id===id):null;f.reset();$('#eCm').textContent='';$('#hCm').textContent=m?'Editar movimiento':'Movimiento de plata';
+ if(m){f.fecha.value=m.fecha;f.tipo.value=m.tipo;f.cuenta.value=m.cuenta||'EFECTIVO';f.destino.value=m.destino||'BANCO';f.importe.value=m.importe;f.nota.value=m.nota||''}else f.fecha.value=hoy();cmUI();$('#dCm').showModal()}
 let PROV=[];
 function rProv(y){const sp=$('#pP');if(sp.options.length<13)MESES.forEach((n,i)=>sp.add(new Option(n,pad(i+1))));
  const sv=$('#vP'),pv=sv.value,todos=[...new Set(eqs().map(e=>(e.proveedor||'').trim().toUpperCase()).filter(Boolean))].sort();
@@ -740,7 +770,7 @@ const tab=()=>{const h=location.hash.slice(1);return TABS.includes(h)?h:'stock'}
 function showTab(){$$('.tb a').forEach(a=>a.classList.toggle('on',a.dataset.t===tab()));S.lim=300;render()}
 const ICO={stock:'<path d="M3 7l9-4 9 4-9 4-9-4zM3 7v10l9 4 9-4V7M12 11v10"/>',ventas:'<path d="M20 12l-8 8-9-9V3h8l9 9z"/><circle cx="7.5" cy="7.5" r="1.5"/>',clientes:'<circle cx="9" cy="8" r="3.5"/><path d="M2 20c0-3.5 3-6 7-6s7 2.5 7 6M16 4.5a3.5 3.5 0 010 7M22 20c0-3-2-5.2-5-5.8"/>',frenados:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',fallados:'<path d="M12 3l10 18H2L12 3zM12 10v4M12 17.5v.5"/>',vouchers:'<path d="M3 7h18v3a2 2 0 000 4v3H3v-3a2 2 0 000-4z"/><path d="M14 7v10" stroke-dasharray="2 2.5"/>',gastos:'<path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6M9 16h3"/>',cobros:'<rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="3"/><path d="M6 9v.01M18 15v.01"/>',resumen:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',capital:'<path d="M3 21h18M5 21V10l7-5 7 5v11M9 21v-6h6v6"/><path d="M12 8.5v.01"/>',senas:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M8 15h3"/>'};
 const svg=k=>`<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${ICO[k]}</svg>`;
-const TINFO=[['stock','Stock','#1f6fb8','Equipos disponibles para vender'],['ventas','Ventas','#2e9e5b','Lo que se vendió y cómo se cobró'],['senas','Señas','#4338ca','Equipos señados que todavía no se retiraron'],['clientes','Clientes','#7b5cd6','Compras, WhatsApp y promociones'],['frenados','Frenados','#e8742c','Equipos que hace mucho no se venden'],['fallados','Fallados','#d64545','Fallas, garantías y cambios'],['vouchers','Vouchers','#d6457a','Descuentos por los últimos 6 del IMEI'],['gastos','Gastos','#a87b00','Alquiler, publicidad y otros gastos'],['cobros','Caja','#0f9d9a','Lo que entró por cada forma de pago'],['capital','Capital','#047857','Cuánto vale el negocio: saldo inicial, ganancias, gastos y retiros'],['resumen','Resumen','#3d5f8a','Ganancia mensual y anual']];
+const TINFO=[['stock','Stock','#1f6fb8','Equipos disponibles para vender'],['ventas','Ventas','#2e9e5b','Lo que se vendió y cómo se cobró'],['senas','Señas','#4338ca','Equipos señados que todavía no se retiraron'],['clientes','Clientes','#7b5cd6','Compras, WhatsApp y promociones'],['frenados','Frenados','#e8742c','Equipos que hace mucho no se venden'],['fallados','Fallados','#d64545','Fallas, garantías y cambios'],['vouchers','Vouchers','#d6457a','Descuentos por los últimos 6 del IMEI'],['gastos','Gastos','#a87b00','Alquiler, publicidad y otros gastos'],['cobros','Caja','#0f9d9a','Lo que entró por cada forma de pago'],['capital','Capital','#047857','Patrimonio: mercadería, efectivo y bancos por separado'],['resumen','Resumen','#3d5f8a','Ganancia mensual y anual']];
 $('#tabs').innerHTML=TINFO.map(([k,n,c])=>`<a href="#${k}" data-t="${k}" style="--tc:${c}">${svg(k)}${n}</a>`).join('');
 TINFO.forEach(([k,n,c,d])=>{const s=$('#v-'+k);s.style.setProperty('--tc',c);s.insertAdjacentHTML('afterbegin',`<div class="sh"><span class="ib">${svg(k)}</span><div><h2>${n}</h2><p>${d}</p></div></div>`)});
 $$('.kp a').forEach(a=>{const t=TINFO.find(x=>x[0]===a.dataset.i);a.style.setProperty('--tc',t[2]);a.querySelector('i').innerHTML=svg(t[0])});
@@ -787,7 +817,7 @@ const need=()=>{if(!db){status('Sin conexión con la base: no se puede guardar.'
 let eqId=null;
 function abrirEq(id){if(!need())return;eqId=id;const f=$('#fEq');f.reset();$('#eEq').textContent='';const e=id?S.eq.get(id):null;
  $('#hEq').textContent=id?'Editar equipo':'Ingreso de equipo';$('#eqVenta').hidden=!(e&&e.estado==='VENDIDO');
- if(e){const ms=$('#fEq').marca;if(e.marca&&![...ms.options].some(o=>o.value===e.marca))ms.add(new Option(e.marca));const gs=$('#fEq').gb;if(e.gb&&![...gs.options].some(o=>o.value===e.gb))gs.add(new Option(e.gb));const bs=$('#fEq').bateria;if(e.bateria&&![...bs.options].some(o=>o.value===e.bateria))bs.add(new Option(e.bateria));for(const k of ['fecha_ingreso','marca','modelo','gb','color','bateria','imei','proveedor','estado','observaciones','fecha_venta','cliente'])f[k].value=e[k]??'';f.costo.value=e.costo??'';f.precio_venta.value=e.precio_venta||'';f.gar.value=String(e.garantia_dias??(esNuevo(e)?365:90))}else{f.fecha_ingreso.value=hoy();f.marca.value='IPHONE'}
+ if(e){const ms=$('#fEq').marca;if(e.marca&&![...ms.options].some(o=>o.value===e.marca))ms.add(new Option(e.marca));const gs=$('#fEq').gb;if(e.gb&&![...gs.options].some(o=>o.value===e.gb))gs.add(new Option(e.gb));const bs=$('#fEq').bateria;if(e.bateria&&![...bs.options].some(o=>o.value===e.bateria))bs.add(new Option(e.bateria));for(const k of ['fecha_ingreso','marca','modelo','gb','color','bateria','imei','proveedor','estado','observaciones','fecha_venta','cliente'])f[k].value=e[k]??'';f.costo.value=e.costo??'';f.pago_cuenta.value=e.pago_cuenta||'EFECTIVO';f.precio_venta.value=e.precio_venta||'';f.gar.value=String(e.garantia_dias??(esNuevo(e)?365:90))}else{f.fecha_ingreso.value=hoy();f.marca.value='IPHONE'}
 const ip=f.marca.value==='IPHONE',mv=(e?.modelo||'').toUpperCase();f.msel.value=!e?'':ip&&IPH.includes(mv)?mv:(ip?'OTRO':'');modUI();const cv=(e?.color||'').toUpperCase(),cl=COL[f.msel.value]||ALLC;if(cl)colUI(!cv?'':cl.includes(cv)?cv:'OTRO');
  $('#dEq').showModal()}
 function modUI(){const f=$('#fEq'),ip=f.marca.value==='IPHONE',otro=f.msel.value==='OTRO';f.msel.hidden=!ip;f.msel.required=ip;f.modelo.hidden=ip&&!otro;f.modelo.required=!ip||otro;colUI()}
@@ -803,7 +833,7 @@ $('#bNew').onclick=()=>abrirEq(null);
 $('#fEq').onsubmit=async ev=>{ev.preventDefault();const f=ev.target,g=k=>f[k].value.trim();
  const msel=f.marca.value==='IPHONE'&&f.msel.value&&f.msel.value!=='OTRO'?f.msel.value:'';if(!msel&&!g('modelo')){$('#eEq').textContent='Elegí o escribí el modelo.';return}
  const csel=!f.csel.hidden&&f.csel.value&&f.csel.value!=='OTRO'?f.csel.value:'';
- const d={fecha_ingreso:g('fecha_ingreso'),marca:g('marca').toUpperCase(),modelo:msel||g('modelo').toUpperCase(),gb:g('gb'),color:csel||(f.csel.hidden||f.csel.value==='OTRO'?g('color').toUpperCase():''),bateria:g('bateria'),imei:g('imei'),proveedor:g('proveedor').toUpperCase(),costo:num(g('costo')),estado:g('estado'),observaciones:g('observaciones')};
+ const d={fecha_ingreso:g('fecha_ingreso'),marca:g('marca').toUpperCase(),modelo:msel||g('modelo').toUpperCase(),gb:g('gb'),color:csel||(f.csel.hidden||f.csel.value==='OTRO'?g('color').toUpperCase():''),bateria:g('bateria'),imei:g('imei'),proveedor:g('proveedor').toUpperCase(),costo:num(g('costo')),pago_cuenta:f.pago_cuenta.value,estado:g('estado'),observaciones:g('observaciones')};
  if(eqId){const o=S.eq.get(eqId);if(o&&o.canje&&d.costo!==o.costo)d.canje_prov=d.costo}
  if(d.imei){const dup=eqs().find(e=>e.imei===d.imei&&e.id!==eqId&&disp(e));if(dup){$('#eEq').textContent='Ese IMEI ya está en stock ('+eqTxt(dup)+').';return}}
  const btn=f.querySelector('[type=submit]');btn.disabled=true;
@@ -875,13 +905,13 @@ $('#wCopy').onclick=async()=>{const {ok}=cliFiltrados();const ns=[...new Set([..
 let gasId=null;
 const gCalc=()=>{const f=$('#fGas'),ar=f.moneda.value==='ARS',imp=num(f.importe.value),c=num(f.cotizacion.value);$('#gCotL').hidden=!ar;$('#gUsd').innerHTML=imp?(ar?(c?`Equivale a <b>${esc(usd(imp/c))}</b>`:'<span class="neg">Falta la cotización</span>'):`<b>${esc(usd(imp))}</b>`):'<span class="mut">Se descuenta de la ganancia del mes de la fecha.</span>'};
 function abrirGas(id){if(!need())return;gasId=id;const f=$('#fGas'),g=id?S.ga.get(id):null;f.reset();$('#eGas').textContent='';$('#hGas').textContent=id?'Editar gasto':'Nuevo gasto';
- if(g){f.fecha.value=g.fecha;f.categoria.value=g.categoria;f.detalle.value=g.detalle||'';f.moneda.value=g.moneda;f.importe.value=g.importe;f.cotizacion.value=g.cotizacion||cotHoy()||''}else{f.fecha.value=hoy();f.cotizacion.value=cotHoy()||''}
+ if(g){f.fecha.value=g.fecha;f.categoria.value=g.categoria;f.detalle.value=g.detalle||'';f.moneda.value=g.moneda;f.importe.value=g.importe;f.cotizacion.value=g.cotizacion||cotHoy()||'';f.cuenta.value=g.cuenta||'EFECTIVO'}else{f.fecha.value=hoy();f.cotizacion.value=cotHoy()||''}
  gCalc();$('#dGas').showModal()}
 $('#bGas').onclick=()=>abrirGas(null);$('#fGas').addEventListener('input',gCalc);
 $('#fGas').onsubmit=async ev=>{ev.preventDefault();const f=ev.target,mo=f.moneda.value,imp=num(f.importe.value),c=mo==='ARS'?num(f.cotizacion.value):0;
  if(!imp){$('#eGas').textContent='Poné el importe.';return}if(mo==='ARS'&&!c){$('#eGas').textContent='Falta la cotización del dólar.';return}
  const cat=f.categoria.value.trim(),catN=[...CATS,...gas().map(g=>g.categoria)].find(x=>x&&x.toLowerCase()===cat.toLowerCase())||cat.charAt(0).toUpperCase()+cat.slice(1);
- const d={fecha:f.fecha.value,categoria:catN,detalle:f.detalle.value.trim(),moneda:mo,importe:imp,cotizacion:c,importe_usd:mo==='ARS'?Math.round(imp/c*100)/100:imp};
+ const d={fecha:f.fecha.value,categoria:catN,detalle:f.detalle.value.trim(),moneda:mo,importe:imp,cotizacion:c,importe_usd:mo==='ARS'?Math.round(imp/c*100)/100:imp,cuenta:f.cuenta.value};
  const btn=f.querySelector('[type=submit]');btn.disabled=true;
  try{if(gasId)await retry(()=>db.doc('gastos/'+gasId).set(d));else await retry(()=>db.collection('gastos').add(d));$('#dGas').close()}catch(e){$('#eGas').textContent=msgErr(e)}btn.disabled=false};
 
@@ -1061,7 +1091,7 @@ $('#bTx').addEventListener('input',()=>{BULK=leerBulk();verBulk()});
 $('#bMap').addEventListener('change',e=>{const s=e.target.closest('select');if(!s)return;BULK.map[+s.dataset.k]=s.value;verBulk()});
 ['prov','fecha','marca'].forEach(n=>$('#fBulk')[n].addEventListener('input',verBulk));
 $('#fBulk').onsubmit=async ev=>{ev.preventDefault();const l=armarBulk().filter(x=>!x.err.length).map(x=>x.d);$('#bGo').disabled=true;let n=0;
- try{for(const r of l){await retry(()=>db.collection('equipos').add(r));n++;$('#bPv').innerHTML=`Cargando… <b>${n} de ${l.length}</b>`}
+ const pc=$('#fBulk').pago.value;try{for(const r of l){await retry(()=>db.collection('equipos').add({...r,pago_cuenta:pc}));n++;$('#bPv').innerHTML=`Cargando… <b>${n} de ${l.length}</b>`}
   $('#bPv').innerHTML=`<b class="pos">Listo: ${n} equipos cargados al stock.</b>`;$('#bTx').value='';BULK={rows:[],map:[]};$('#bMap').innerHTML=''}catch(e){$('#eBulk').textContent=msgErr(e)+` Se cargaron ${n} de ${l.length}; sacá esas filas antes de reintentar.`}};
 
 /* ---------- acciones ---------- */
@@ -1099,12 +1129,13 @@ $('#fCj').onsubmit=async ev=>{ev.preventDefault();const f=ev.target,t=num(f.toma
  try{await retry(()=>db.doc('equipos/'+cjId).update(d));$('#dCj').close()}catch(er){$('#eCj').textContent=msgErr(er)}};
 $('#vLn').addEventListener('input',ev=>{const d=ev.target.closest('.ln.perm');if(!d)return;const t=num(d.querySelector('.i').value),pv=d.querySelector('.pprov').value.trim(),o=d.querySelector('.pdif');
  if(pv===''||!t){o.innerHTML='';return}const x=num(pv)-t;o.innerHTML=`Diferencia: <b class="${x<0?'neg':'pos'}">${x>0?'+':''}${usd(x)}</b>`});
-$('#bCapIni').onclick=abrirCap;$('#bCapMov').onclick=()=>abrirCm(null);$('#fCap').addEventListener('input',capCalc);
+$('#bCapIni').onclick=abrirCap;$('#fCm').addEventListener('change',cmUI);$('#bCapMov').onclick=()=>abrirCm(null);$('#fCap').addEventListener('input',capCalc);
 $('#fCap').onsubmit=async ev=>{ev.preventDefault();const f=ev.target;if(!f.fecha.value){$('#eCap').textContent='Poné la fecha.';return}
  const d={...(S.cap||{}),fecha:f.fecha.value,efectivo:num(f.efectivo.value),bancos:num(f.bancos.value),proveedor:num(f.proveedor.value),movs:(S.cap&&S.cap.movs)||[]};
  try{await retry(()=>db.doc('config/capital').set(d));S.cap=d;$('#dCap').close();render()}catch(e){$('#eCap').textContent=msgErr(e)}};
 $('#fCm').onsubmit=async ev=>{ev.preventDefault();const f=ev.target,imp=Math.abs(num(f.importe.value));if(!imp){$('#eCm').textContent='Poné el importe.';return}
- const m={id:cmId||Date.now().toString(36)+Math.random().toString(36).slice(2,6),fecha:f.fecha.value,tipo:f.tipo.value,importe:imp,nota:f.nota.value.trim()};
+ if(f.tipo.value==='TRANSF'&&f.cuenta.value===f.destino.value){$('#eCm').textContent='Elegí dos cuentas distintas.';return}
+ const m={id:cmId||Date.now().toString(36)+Math.random().toString(36).slice(2,6),fecha:f.fecha.value,tipo:f.tipo.value,cuenta:f.cuenta.value,destino:f.tipo.value==='TRANSF'?f.destino.value:'',importe:imp,nota:f.nota.value.trim()};
  const movs=[...((S.cap&&S.cap.movs)||[]).filter(x=>x.id!==m.id),m],d={...S.cap,movs};
  try{await retry(()=>db.doc('config/capital').set(d));S.cap=d;$('#dCm').close();render()}catch(e){$('#eCm').textContent=msgErr(e)}};
 $('#capM').addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b)return;const ds=b.dataset;
@@ -1179,7 +1210,12 @@ iniciar();
 .ckg{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;margin-bottom:6px}
 .ck{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:grid;gap:2px;box-shadow:0 1px 2px #0b25400d;border-top:3px solid var(--line)}
 .ck span{font-size:13px;font-weight:700;color:var(--mut)}.ck b{font-size:24px;font-weight:800;line-height:1.2}.ck small{font-size:12.5px;color:var(--mut);line-height:1.35}
-.ck.up{border-top-color:var(--ok)}.ck.dn{border-top-color:var(--rd)}
+.ck.up{border-top-color:var(--ok)}.ck.tot{border-top-color:var(--pri);background:color-mix(in srgb,var(--pri) 6%,var(--bg))}
+.capdos{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:14px;margin-top:12px}
+.cgrp{border:1px solid var(--line);border-radius:14px;padding:4px 14px 2px;background:color-mix(in srgb,var(--c) 4%,var(--bg));border-top:4px solid var(--c)}.cgrp h3{font-size:16px;margin:10px 0;color:var(--c)}
+.cgrp.mer{--c:#a15c07}.cgrp.liq{--c:#1f5fa8}.cgrp .ck{border-top-width:1px}
+.warn{background:color-mix(in srgb,var(--am) 10%,var(--bg));border:1px solid color-mix(in srgb,var(--am) 35%,transparent);color:var(--ink);border-radius:10px;padding:9px 12px;margin:10px 0 0}
+th.sepl,td.sepl{border-left:2px solid var(--line)}.ck.dn{border-top-color:var(--rd)}
 .ck.big{grid-column:1/-1;background:linear-gradient(135deg,#064e3b,#047857);border:0;color:#fff}.ck.big span,.ck.big small{color:#d1fae5}.ck.big b{font-size:clamp(30px,4vw,40px);color:#fff}
 :root{--pg:light-dark(#f3f5f8,#070f19);--bg:light-dark(#fff,#0f1b29);--ink:light-dark(#0f1c2e,#e6edf5);--mut:light-dark(#5f6f82,#93a5b8);--line:light-dark(#e3e8ef,#1e2d3f);--card:light-dark(#f1f4f8,#15243a);--navy:#0b2540;--pri:light-dark(#1f5fa8,#5b9be0);
  --ok:light-dark(#157a3d,#4ade80);--rd:light-dark(#b42318,#f87171);--am:light-dark(#a15c07,#fbbf24);--vi:light-dark(#6d3fc8,#b69cf5);--bl:light-dark(#1f5fa8,#7cb4ee);--or:light-dark(#c2410c,#fb923c);--wa:light-dark(#0e7a5f,#34d399);--red:var(--rd);--accd:var(--ok)}
