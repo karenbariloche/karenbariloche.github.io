@@ -6,7 +6,7 @@
 <title>Gestión KB</title>
 <link rel="icon" href="icon180.png"><link rel="apple-touch-icon" href="icon180.png">
 <meta name="theme-color" content="#0b2540">
-<meta name="kb-version" content="20261216221132">
+<meta name="kb-version" content="20261216222508">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700;800&display=swap" rel="stylesheet">
 <style>
@@ -660,9 +660,11 @@ const ctaMov=c=>c==='PROVEEDOR'?'PROVEEDOR':CTAS.includes(c)?c:'EFECTIVO';
 const movCta=m=>m.tipo==='GANANCIA'?'PROVEEDOR':!m.v&&m.cuenta==='PROVEEDOR'?'SUELDO':ctaMov(m.cuenta),movDest=m=>m.tipo==='SUELDO'?'SUELDO':m.tipo==='GANANCIA'?(['SUELDO','EFECTIVO','BANCO'].includes(m.destino)?m.destino:'SUELDO'):!m.v&&m.destino==='PROVEEDOR'?'SUELDO':CTAS.includes(m.destino)?m.destino:'BANCO';
 /* todo lo que se cobra de una venta se acredita en la cuenta con el proveedor */
 const MET_CTA={'USD':'PROVEEDOR','Pesos':'PROVEEDOR','Transferencia':'PROVEEDOR','Tranf USD':'PROVEEDOR','Tarjeta':'PROVEEDOR'};
-const consig=e=>!e.canje&&!['EFECTIVO','BANCO','INICIAL'].includes(e.pago_cuenta);
+/* consignación: equipos del proveedor (y los de canje, que el proveedor reconoce y quedan a su nombre) */
+const consig=e=>!['EFECTIVO','BANCO','INICIAL'].includes(e.pago_cuenta);
 const enStockAl=(e,D)=>e.fecha_ingreso&&e.fecha_ingreso<D&&!(salida(e)&&salida(e)<D);
 const deudaEn=D=>eqs().filter(e=>consig(e)&&enStockAl(e,D)).reduce((a,e)=>a+(e.costo||0),0);
+const senEn=(F,D)=>pgs().filter(p=>p.sena&&!p.sena_perdida&&MET_CTA[p.metodo]&&p.fecha>=F&&p.fecha<D&&(()=>{const e=S.eq.get(p.equipo_id)||{};return!(e.estado==='VENDIDO'&&e.fecha_venta&&e.fecha_venta<D)})()).reduce((a,p)=>a+(p.importe_usd||0),0);
 const deudaHoy=()=>eqs().filter(e=>consig(e)&&STK.includes(e.estado)).reduce((a,e)=>a+(e.costo||0),0);
 const PAGON={EFECTIVO:'Comprado en efectivo',BANCO:'Comprado por banco',PROVEEDOR:'Consignación',INICIAL:'Ya era mío (stock inicial)'};
 const salida=e=>e.estado==='BAJA'||e.estado==='DEVUELTO'?e.baja_fecha:(e.estado==='VENDIDO'?e.fecha_venta:null);
@@ -689,7 +691,7 @@ function capPeriodo(F,pre){const E=eqs(),P=pgs(),en=d=>d&&d>=F&&d.startsWith(pre
 function flujos(F,pre){const en=d=>d&&d>=F&&d.startsWith(pre),z=()=>({EFECTIVO:0,BANCO:0,SUELDO:0,PROVEEDOR:0});
  const cob=z(),com=z(),gs=z(),mv=z(),dev=z();
  pgs().forEach(p=>{const c=MET_CTA[p.metodo];if(c&&en(p.fecha))cob[c]+=p.importe_usd||0});
- eqs().forEach(e=>{if(!e.canje&&e.pago_cuenta!=='INICIAL'&&en(e.fecha_ingreso))com[ctaEq(e)]+=e.costo||0;if(e.estado==='DEVUELTO'&&consig(e)&&en(e.baja_fecha))dev.PROVEEDOR+=e.costo||0});
+ eqs().forEach(e=>{if(e.pago_cuenta!=='INICIAL'&&en(e.fecha_ingreso))com[ctaEq(e)]+=e.costo||0;if(e.canje&&en(e.canje_fecha||e.fecha_ingreso))cob.PROVEEDOR+=e.costo||0;if(e.estado==='DEVUELTO'&&consig(e)&&en(e.baja_fecha))dev.PROVEEDOR+=e.costo||0});
  gas().forEach(g=>{if(en(g.fecha))gs[ctaGas(g)]+=g.importe_usd||0});
  ((S.cap&&S.cap.movs)||[]).forEach(m=>{if(!en(m.fecha))return;const c=movCta(m);
   if(esPase(m)){mv[c]-=m.importe||0;mv[movDest(m)]+=m.importe||0}else mv[c]+=movSig(m)});
@@ -704,31 +706,65 @@ function rCapital(){const C=S.cap;
  const patIni=merIni+I.EFECTIVO+I.BANCO+I.SUELDO+I.PROVEEDOR;
  $('#capF').textContent='Saldo inicial al '+fd(F);
  const FT=flujos(F,''),A={};CTAS.forEach(c=>A[c]=I[c]+FT.neto[c]);
- const mer=stockHoy(),deu=deudaHoy(),propia=mer-deu,gan=A.PROVEEDOR+deu,liq=A.EFECTIVO+A.BANCO+A.SUELDO,pat=mer+liq+A.PROVEEDOR;
+ const mer=stockHoy(),deu=deudaHoy(),propia=mer-deu,liq=A.EFECTIVO+A.BANCO+A.SUELDO;
  const nMer=eqs().filter(e=>STK.includes(e.estado)).length,nCon=eqs().filter(e=>consig(e)&&STK.includes(e.estado)).length;
- const movs=(C.movs||[]).filter(m=>m.fecha>=F),cobGan=movs.filter(m=>esPase(m)&&movCta(m)==='PROVEEDOR').reduce((a,m)=>a+(m.importe||0),0),cobSue=movs.filter(m=>esPase(m)&&movCta(m)==='PROVEEDOR'&&movDest(m)==='SUELDO').reduce((a,m)=>a+(m.importe||0),0);
- const T=capPeriodo(F,''),capG=patIni+T.neta+T.mov,dif=pat-capG;
+ const T=capPeriodo(F,''),movs=(C.movs||[]).filter(m=>m.fecha>=F);
+ const cobGan=movs.filter(m=>esPase(m)&&movCta(m)==='PROVEEDOR').reduce((a,m)=>a+(m.importe||0),0),cobSue=movs.filter(m=>esPase(m)&&movCta(m)==='PROVEEDOR'&&movDest(m)==='SUELDO').reduce((a,m)=>a+(m.importe||0),0);
+ const depProv=movs.filter(m=>esPase(m)&&movDest(m)==='PROVEEDOR'&&movCta(m)!=='PROVEEDOR').reduce((a,m)=>a+(m.importe||0),0),ajProv=movs.filter(m=>!esPase(m)&&movCta(m)==='PROVEEDOR').reduce((a,m)=>a+movSig(m),0);
+ const gan=ganIni+T.neta-cobGan;
+ const recProp=eqs().filter(e=>!consig(e)&&(e.estado==='VENDIDO'||e.estado==='BAJA')&&salida(e)>=F).reduce((a,e)=>a+(e.costo||0),0);
+ const senPend=pgs().filter(p=>p.sena&&!p.sena_perdida&&MET_CTA[p.metodo]&&p.fecha>=F&&(S.eq.get(p.equipo_id)||{}).estado!=='VENDIDO').reduce((a,p)=>a+(p.importe_usd||0),0);
+ const gasBol=FT.tGas-FT.gs.PROVEEDOR,pat=mer+liq+A.PROVEEDOR-senPend;
+ const otros=recProp+gasBol+depProv+ajProv,sinExp=A.PROVEEDOR-(gan-deu+otros+senPend);
+ const capG=patIni+T.neta+T.mov,dif=pat-capG;
  const card=(t,v,s,c='')=>`<div class="ck ${c}"><span>${t}</span><b class="${v<0?'neg':''}">${usd(v)}</b>${s?`<small>${s}</small>`:''}</div>`;
  const vr=x=>`${x>=0?'+':''}${usd(x)}`;
+ const lin=(t,v,s,c='')=>`<tr class="${c}"><td>${t}${s?`<div class="mut">${s}</div>`:''}</td><td class="n ${v<0?'neg':''}">${v<0?'−':'+'}${usd(Math.abs(v))}</td></tr>`;
+ const mesF=F.slice(8)!=='01';
  $('#capK').innerHTML=`<div class="ckg">
-  <div class="ck big"><span>Patrimonio total del negocio</span><b>${usd(pat)}</b><small>${propia?`Mercadería propia ${usd(propia)} + `:''}Ganancia a cobrar en el proveedor ${usd(gan)} + dinero disponible ${usd(liq)} · ${vr(pat-patIni)} desde el ${fd(F)}</small></div>
+  <div class="ck big"><span>Patrimonio total del negocio</span><b>${usd(pat)}</b><small>${propia?`Mercadería propia ${usd(propia)} + `:''}ganancia a cobrar ${usd(gan)}${Math.abs(otros+sinExp)>=1?` + otros a favor en el proveedor ${usd(otros+sinExp)}`:''} + dinero disponible ${usd(liq)} · ${vr(pat-patIni)} desde el ${fd(F)}</small></div>
  </div>
  <div class="capdos">
-  <div class="cgrp mer"><h3>1 · Mercadería en stock</h3><div class="ckg">${card('Valor de la mercadería (al costo)',mer,`${nMer} ${nMer===1?'equipo':'equipos'} en stock, reservados, en service o en reclamo`)}${card('En consignación (del proveedor)',deu,`${nCon} ${nCon===1?'equipo':'equipos'} · todavía no se pagan`)}${propia?card('Propia',propia,'Canjes y stock que ya era tuyo'):''}</div>
+  <div class="cgrp mer"><h3>1 · Mercadería en stock</h3><div class="ckg">${card('Valor de la mercadería (al costo)',mer,`${nMer} ${nMer===1?'equipo':'equipos'} en stock, reservados, en service o en reclamo`)}${card('En consignación (del proveedor)',deu,`${nCon} ${nCon===1?'equipo':'equipos'} · se deben al proveedor`)}${propia?card('Propia',propia,'Stock que ya era tuyo o comprado y pagado'):''}</div>
    <p class="mut">Sube cuando ingresa un equipo y baja cuando se vende. No toca efectivo, bancos ni sueldo.</p></div>
-  <div class="cgrp con"><h3>2 · Cuenta con el proveedor</h3><div class="ckg">${card('Deuda por mercadería no vendida',-deu,'Costo de los equipos en consignación que siguen en stock','dn')}${card('Ventas acreditadas',FT.cob.PROVEEDOR,`Todo lo cobrado desde el ${fd(F)} (cada venta cancela el costo del equipo)`)}${card('Ganancia acumulada a cobrar',gan,`${ganIni?'Inicial '+usd(ganIni)+' · ':''}ganancias cobradas −${usd(cobGan)}${FT.gs.PROVEEDOR?' · gastos descontados −'+usd(FT.gs.PROVEEDOR):''}`,'up')}${card('Saldo neto con el proveedor',A.PROVEEDOR,A.PROVEEDOR<0?'Le debés más de lo que tenés a favor':'Tenés más a favor de lo que le debés','tot')}</div>
-   <p class="mut">Al ingresar un equipo sube la deuda por su costo. Al venderlo, el cobro se acredita acá: cancela el costo y la diferencia queda como tu ganancia. A fin de mes, con <b>“+ Cobrar ganancias”</b> la pasás a Sueldo, efectivo o bancos.</p></div>
+  <div class="cgrp con"><h3>2 · Cuenta con el proveedor</h3><div class="ckg">${card('Ganancia acumulada a cobrar',gan,`Ganancia neta desde el ${fd(F)} ${usd(T.neta)}${ganIni?' + inicial '+usd(ganIni):''}${cobGan?' − ya cobrada '+usd(cobGan):''}`,'up')}${card('Deuda por mercadería no vendida',-deu,'Costo de lo que está en consignación y sigue en stock','dn')}${card('Saldo neto con el proveedor',A.PROVEEDOR,A.PROVEEDOR<0?'Le debés más de lo que tenés a favor':'Tenés más a favor de lo que le debés','tot')}</div>
+   <p class="mut">${mesF?`La ganancia se cuenta desde el saldo inicial (${fd(F)}). La “ganancia neta del mes” de arriba suma el mes entero, por eso puede ser distinta. `:''}A fin de mes, con <b>“+ Cobrar ganancias”</b> la pasás a Sueldo, efectivo o bancos.</p></div>
   <div class="cgrp liq"><h3>3 · Dinero disponible</h3><div class="ckg">${card('Sueldo (ya cobrado)',A.SUELDO,`Inicial ${usd(I.SUELDO)} · cobrado desde el proveedor ${usd(cobSue)}`,'sue')}${card('Efectivo',A.EFECTIVO,`Inicial ${usd(I.EFECTIVO)} · ${vr(FT.neto.EFECTIVO)}`)}${card('Bancos',A.BANCO,`Inicial ${usd(I.BANCO)} · ${vr(FT.neto.BANCO)}`)}${card('Total disponible',liq,'Sueldo + efectivo + bancos','tot')}</div>
-   <p class="mut">Solo se mueve cuando cobrás ganancias del proveedor, pagás gastos o retirás plata. Los gastos salen de la cuenta que elijas al cargarlos.</p></div>
+   <p class="mut">Solo se mueve cuando cobrás ganancias del proveedor, pagás gastos o retirás plata.</p></div>
+ </div>
+ <h2>Cómo se calcula el saldo con el proveedor</h2>
+ <div class="duo">
+  <div><h3>Movimientos de la cuenta</h3><table class="cuenta"><tbody>
+   ${ganIni?lin('Ganancia a favor al empezar',ganIni,'Saldo inicial'):''}
+   ${lin('Deuda por consignación al empezar',-deuIni,`Equipos en consignación en stock al ${fd(F)}`)}
+   ${lin('Mercadería recibida en consignación',-FT.com.PROVEEDOR,'Cada ingreso suma su costo a la deuda'+(canjes().some(e=>(e.canje_fecha||'')>=F)?' (incluye equipos de canje)':''))}
+   ${lin('Ventas acreditadas',FT.cob.PROVEEDOR,'Todo lo cobrado por ventas y señas, más lo que el proveedor reconoce por los canjes')}
+   ${FT.dev.PROVEEDOR?lin('Devoluciones al proveedor',FT.dev.PROVEEDOR,'Cancelan la deuda de esos equipos'):''}
+   ${FT.gs.PROVEEDOR?lin('Gastos descontados por el proveedor',-FT.gs.PROVEEDOR):''}
+   ${depProv?lin('Plata que le pasaste al proveedor',depProv):''}
+   ${ajProv?lin('Ajustes',ajProv):''}
+   ${cobGan?lin('Ganancias que ya cobraste',-cobGan,'Pasadas a Sueldo, efectivo o bancos'):''}
+   <tr class="tot"><td>Saldo neto con el proveedor</td><td class="n ${A.PROVEEDOR<0?'neg':''}">${usd(A.PROVEEDOR)}</td></tr>
+  </tbody></table></div>
+  <div><h3>De qué se compone ese saldo</h3><table class="cuenta"><tbody>
+   ${lin('Ganancia acumulada a cobrar',gan,`Ganancia neta ${usd(T.neta)}${ganIni?' + inicial '+usd(ganIni):''}${cobGan?' − cobrada '+usd(cobGan):''}`)}
+   ${lin('Deuda por mercadería no vendida',-deu,`${nCon} ${nCon===1?'equipo':'equipos'} en consignación en stock`)}
+   ${gasBol?lin('Gastos que pagaste vos',gasBol,'Ya están restados de la ganancia, pero la plata salió de tu efectivo o bancos: el proveedor te los debe. Podés cobrarlos junto con la ganancia.'):''}
+   ${senPend?lin('Señas de equipos todavía no vendidos',senPend,'Plata cobrada que todavía no es tuya: es parte de una venta futura (o se devuelve). No suma al patrimonio.'):''}
+   ${recProp?lin('Costo recuperado de mercadería propia vendida',recProp,'Era tuya: al venderla recuperás su costo, no es ganancia'):''}
+   ${depProv?lin('Plata que le pasaste al proveedor',depProv):''}
+   ${ajProv?lin('Ajustes',ajProv):''}
+   ${Math.abs(sinExp)>=1?lin('Diferencia sin explicar',sinExp,'Suele ser un cobro registrado con otra fecha o una venta sin cobro completo'):''}
+   <tr class="tot"><td>Saldo neto con el proveedor</td><td class="n ${A.PROVEEDOR<0?'neg':''}">${usd(A.PROVEEDOR)}</td></tr>
+  </tbody></table></div>
  </div>
  ${A.EFECTIVO<0||A.BANCO<0||A.SUELDO<0?`<p class="warn">Una cuenta quedó en negativo. Revisá el saldo inicial y de qué cuenta salieron los gastos.</p>`:''}
- ${gan<0?`<p class="warn">La ganancia a cobrar quedó en negativo: cobraste más de lo que ganaste, o hay ventas sin cobrar cargadas.</p>`:''}
- ${Math.abs(dif)>=1?`<p class="warn">Control: hay ${usd(Math.abs(dif))} que no cuadran entre la ganancia del período y el patrimonio. Suele ser un cobro o un pago sin registrar. Revisalo o cargá un ajuste.</p>`:''}`;
+ ${Math.abs(dif)>=1?`<p class="warn">Control: hay ${usd(Math.abs(dif))} que no cuadran entre la ganancia del período y el patrimonio. Revisalo o cargá un ajuste.</p>`:''}`;
  const hasta=hoy().slice(0,7),meses=[];let [yy,mm]=F.slice(0,7).split('-').map(Number);
  while(true){const k=yy+'-'+pad(mm);if(k>hasta)break;meses.push(k);if(++mm>12){mm=1;yy++}}
- const S0={...I};const R=meses.map(k=>{const fl=flujos(F,k),g=capPeriodo(F,k);CTAS.forEach(c=>S0[c]+=fl.neto[c]);const [a,b]=k.split('-').map(Number),sig=b===12?(a+1)+'-01-01':a+'-'+pad(b+1)+'-01';
+ const S0={...I};let gAc=ganIni;const R=meses.map(k=>{const fl=flujos(F,k),g=capPeriodo(F,k);CTAS.forEach(c=>S0[c]+=fl.neto[c]);const [a,b]=k.split('-').map(Number),sig=b===12?(a+1)+'-01-01':a+'-'+pad(b+1)+'-01';
   const m=k===hasta?mer:stockEn(sig),d=k===hasta?deu:deudaEn(sig),cg=(C.movs||[]).filter(x=>x.fecha>=F&&x.fecha.startsWith(k)&&esPase(x)&&movCta(x)==='PROVEEDOR').reduce((a,x)=>a+(x.importe||0),0);
-  return{k,fl,g,m,d,cg,gp:S0.PROVEEDOR+d,su:S0.SUELDO,eb:S0.EFECTIVO+S0.BANCO,pat:m+S0.EFECTIVO+S0.BANCO+S0.SUELDO+S0.PROVEEDOR}});
+  gAc+=g.neta-cg;return{k,fl,g,m,d,cg,gp:gAc,su:S0.SUELDO,eb:S0.EFECTIVO+S0.BANCO,pat:m+S0.EFECTIVO+S0.BANCO+S0.SUELDO+S0.PROVEEDOR-senEn(F,sig)}});
  const cols=[['Ganancia neta',r=>usd(r.g.neta),r=>r.g.neta<0?'neg':'pos'],['Ingresó en consignación',r=>r.fl.com.PROVEEDOR?usd(r.fl.com.PROVEEDOR):''],['Ventas acreditadas',r=>r.fl.cob.PROVEEDOR?usd(r.fl.cob.PROVEEDOR):''],['Ganancias cobradas',r=>r.cg?usd(r.cg):''],['Gastos',r=>r.fl.tGas?'−'+usd(r.fl.tGas):''],
   ['Mercadería',r=>usd(r.m),null,'sepl'],['Deuda no vendida',r=>usd(r.d)],['Ganancia a cobrar',r=>usd(r.gp),r=>r.gp<0?'neg':''],['Sueldo',r=>usd(r.su)],['Efectivo + bancos',r=>usd(r.eb),r=>r.eb<0?'neg':''],['Patrimonio',r=>`<b>${usd(r.pat)}</b>`]];
  $('#capT').innerHTML=`<div class="scroll"><table><thead><tr><th>Mes</th>${cols.map(c=>`<th class="n ${c[3]||''}">${c[0]}</th>`).join('')}</tr></thead><tbody>${R.map(r=>`<tr><td style="white-space:nowrap">${esc(MESES[+r.k.slice(5)-1]+' '+r.k.slice(0,4))}${r.k===F.slice(0,7)&&F.slice(8)!=='01'?`<div class="mut">desde el ${fd(F)}</div>`:''}</td>${cols.map(c=>`<td class="n ${c[2]?c[2](r):''} ${c[3]||''}">${c[1](r)}</td>`).join('')}</tr>`).join('')}</tbody></table></div><p class="mut">Las primeras columnas muestran lo que pasó en el mes; las de la derecha, cómo quedó cada saldo al cerrar el mes.</p>`;
@@ -1231,7 +1267,8 @@ iniciar();
 .ck.up{border-top-color:var(--ok)}.ck.sue{border-top-color:#0e7a5f;background:color-mix(in srgb,#0e7a5f 6%,var(--bg))}#bCapGan{color:#0e7a5f;border-color:color-mix(in srgb,#0e7a5f 45%,transparent)}.ck.tot{border-top-color:var(--pri);background:color-mix(in srgb,var(--pri) 6%,var(--bg))}
 .capdos{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:14px;margin-top:12px}
 .cgrp{border:1px solid var(--line);border-radius:14px;padding:4px 14px 2px;background:color-mix(in srgb,var(--c) 4%,var(--bg));border-top:4px solid var(--c)}.cgrp h3{font-size:16px;margin:10px 0;color:var(--c)}
-.cgrp.mer{--c:#a15c07}.cgrp.con{--c:#6d3fc8}.cgrp.liq{--c:#1f5fa8}.cgrp .ck{border-top-width:1px}
+.cgrp.mer{--c:#a15c07}.cgrp.con{--c:#6d3fc8}
+table.cuenta{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:12px}table.cuenta td{padding:9px 12px;vertical-align:top}table.cuenta td.n{white-space:nowrap;font-weight:700}table.cuenta .mut{font-size:12.5px;margin-top:2px}.cgrp.liq{--c:#1f5fa8}.cgrp .ck{border-top-width:1px}
 .warn{background:color-mix(in srgb,var(--am) 10%,var(--bg));border:1px solid color-mix(in srgb,var(--am) 35%,transparent);color:var(--ink);border-radius:10px;padding:9px 12px;margin:10px 0 0}
 th.sepl,td.sepl{border-left:2px solid var(--line)}.ck.dn{border-top-color:var(--rd)}
 .ck.big{grid-column:1/-1;background:linear-gradient(135deg,#064e3b,#047857);border:0;color:#fff}.ck.big span,.ck.big small{color:#d1fae5}.ck.big b{font-size:clamp(30px,4vw,40px);color:#fff}
