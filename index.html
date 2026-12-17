@@ -6,7 +6,7 @@
 <title>Gestión KB</title>
 <link rel="icon" href="icon180.png"><link rel="apple-touch-icon" href="icon180.png">
 <meta name="theme-color" content="#0b2540">
-<meta name="kb-version" content="20261216223902">
+<meta name="kb-version" content="20261216224752">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700;800&display=swap" rel="stylesheet">
 <style>
@@ -352,7 +352,7 @@ textarea{min-height:180px;font-family:ui-monospace,monospace;font-size:14px}
 <label class="f">Sueldo ya cobrado (US$)<input name="sueldo" inputmode="decimal" placeholder="0"></label>
 <label class="f">Efectivo (US$)<input name="efectivo" inputmode="decimal" placeholder="0"></label>
 <label class="f">Bancos (US$)<input name="bancos" inputmode="decimal" placeholder="0"></label>
-<label class="f">Ganancia a favor en el proveedor, sin cobrar (US$)<input name="gan_prov" inputmode="decimal" placeholder="0"></label>
+<input type="hidden" name="gan_prov">
 </div>
 <div class="box" id="capCalc"></div>
 <div class="err" id="eCap"></div>
@@ -393,7 +393,7 @@ textarea{min-height:180px;font-family:ui-monospace,monospace;font-size:14px}
 <label class="f">Moneda<select name="moneda"><option value="ARS">Pesos</option><option value="USD">Dólares</option></select></label>
 <label class="f">Importe<input name="importe" inputmode="decimal" required></label>
 <label class="f" id="gCotL">Cotización<input name="cotizacion" inputmode="decimal"></label>
-<label class="f">Se pagó con<select name="cuenta"><option value="EFECTIVO">Efectivo</option><option value="BANCO">Banco / transferencia</option><option value="SUELDO">De mi Sueldo</option><option value="PROVEEDOR">Descontado de mi cuenta con el proveedor</option></select></label>
+<label class="f">Se pagó con<select name="cuenta"><option value="EFECTIVO">Efectivo</option><option value="BANCO">Banco / transferencia</option><option value="SUELDO">De mi Sueldo (o descontado por el proveedor)</option></select></label>
 </div>
 <div class="box" id="gUsd"></div>
 <div class="err" id="eGas"></div>
@@ -675,7 +675,7 @@ const stockHoy=()=>eqs().filter(e=>STK.includes(e.estado)).reduce((a,e)=>a+(e.co
 const esPase=m=>m.tipo==='TRANSF'||m.tipo==='SUELDO'||m.tipo==='GANANCIA';
 const movSig=m=>esPase(m)?0:(m.tipo==='RETIRO'||m.tipo==='AJUSTE-'?-1:1)*(m.importe||0);
 const MOVN={RETIRO:'Retiro de socios',APORTE:'Aporte de capital','AJUSTE+':'Ajuste a favor','AJUSTE-':'Ajuste en contra',TRANSF:'Pase entre cuentas',SUELDO:'Cobro de sueldo',GANANCIA:'Cobro de ganancias'};
-const ctaGas=g=>['BANCO','PROVEEDOR','SUELDO'].includes(g.cuenta)?g.cuenta:'EFECTIVO';
+const ctaGas=g=>g.cuenta==='PROVEEDOR'?'SUELDO':['BANCO','SUELDO'].includes(g.cuenta)?g.cuenta:'EFECTIVO';
 const ctaEq=e=>['EFECTIVO','BANCO','PROVEEDOR'].includes(e.pago_cuenta)?e.pago_cuenta:'PROVEEDOR';
 /* ganancia (para control) */
 function capPeriodo(F,pre){const E=eqs(),P=pgs(),en=d=>d&&d>=F&&d.startsWith(pre);
@@ -715,7 +715,7 @@ function rCapital(){const C=S.cap;
  const depProv=movs.filter(m=>esPase(m)&&movDest(m)==='PROVEEDOR'&&movCta(m)!=='PROVEEDOR').reduce((a,m)=>a+(m.importe||0),0),sacProv=movs.filter(m=>esPase(m)&&movCta(m)==='PROVEEDOR').reduce((a,m)=>a+(m.importe||0),0),ajProv=movs.filter(m=>!esPase(m)&&movCta(m)==='PROVEEDOR').reduce((a,m)=>a+movSig(m),0);
  const recProp=eqs().filter(e=>!consig(e)&&(e.estado==='VENDIDO'||e.estado==='BAJA')&&salida(e)>=F).reduce((a,e)=>a+(e.costo||0),0);
  const senPend=senEn(F,'9999');
- const pat=mer+liq+A.PROVEEDOR-senPend;
+ const pat=mer-deu+liq;
  const sinExp=A.PROVEEDOR-(-deu+(C.gan_prov||0)+senPend+recProp-FT.gs.PROVEEDOR+depProv-sacProv+ajProv);
  const capG=patIni+T.neta+T.mov,dif=pat-capG;
  const card=(t,v,s,c='')=>`<div class="ck ${c}"><span>${t}</span><b class="${v<0?'neg':''}">${usd(v)}</b>${s?`<small>${s}</small>`:''}</div>`;
@@ -736,18 +736,12 @@ function rCapital(){const C=S.cap;
   ${card('Efectivo',A.EFECTIVO,`Inicial ${usd(I.EFECTIVO)} · ${vr(FT.neto.EFECTIVO)}`)}
   ${card('Bancos',A.BANCO,`Inicial ${usd(I.BANCO)} · ${vr(FT.neto.BANCO)}`)}
  </div>
- <div class="ckg" style="margin-top:12px"><div class="ck big"><span>Patrimonio total del negocio</span><b>${usd(pat)}</b><small>Mercadería ${usd(mer)} − deuda con el proveedor ${usd(deu)} + sueldo ${usd(A.SUELDO)} + efectivo y bancos ${usd(A.EFECTIVO+A.BANCO)}${Math.abs(extraProv)>=1?` ${extraProv<0?'−':'+'} otros con el proveedor ${usd(Math.abs(extraProv))}`:''} · ${vr(pat-patIni)} desde el ${fd(F)}</small></div></div>
+ <div class="ckg" style="margin-top:12px"><div class="ck big"><span>Patrimonio total del negocio</span><b>${usd(pat)}</b><small>Mercadería ${usd(mer)} − deuda con el proveedor ${usd(deu)} + sueldo ${usd(A.SUELDO)} + efectivo y bancos ${usd(A.EFECTIVO+A.BANCO)}</small></div></div>
  <h2>Cómo se calcula</h2>
  <div class="duo">
-  <div><h3>Deuda con el proveedor</h3><table class="cuenta"><tbody>
-   <tr><td>Deuda al empezar<div class="mut">Equipos en consignación en stock al ${fd(F)}</div></td><td class="n">${usd(deuIni)}</td></tr>
-   <tr><td>+ Teléfonos ingresados<div class="mut">${nIng} ${nIng===1?'equipo':'equipos'} a costo mayorista${canjes().some(e=>(e.canje_fecha||'')>=F)?' (incluye canjes, que quedan a nombre del proveedor)':''}</div></td><td class="n">+${usd(FT.com.PROVEEDOR)}</td></tr>
-   <tr><td>− Teléfonos vendidos<div class="mut">${nVen} ${nVen===1?'equipo':'equipos'}: se cancela solo su costo mayorista</div></td><td class="n">−${usd(dVen)}</td></tr>
-   ${dBaj?`<tr><td>− Fallas dadas de baja<div class="mut">Su costo se descuenta de tu Sueldo</div></td><td class="n">−${usd(dBaj)}</td></tr>`:''}
-   ${dDev?`<tr><td>− Devueltos al proveedor</td><td class="n">−${usd(dDev)}</td></tr>`:''}
-   <tr class="tot"><td>Debés al proveedor</td><td class="n">${usd(deu)}</td></tr>
-  </tbody></table>
-  ${Math.abs(extraProv)>=1?`<p class="mut">Aparte de la deuda, con el proveedor hay ${extraProv<0?'−':'+'}${usd(Math.abs(extraProv))} de otros movimientos: ${[C.gan_prov?'saldo a favor inicial '+usd(C.gan_prov):'',recProp?'costo recuperado de mercadería propia '+usd(recProp):'',FT.gs.PROVEEDOR?'gastos descontados −'+usd(FT.gs.PROVEEDOR):'',depProv?'plata que le pasaste '+usd(depProv):'',sacProv?'plata que sacaste −'+usd(sacProv):'',ajProv?'ajustes '+usd(ajProv):'',Math.abs(sinExp)>=1?'sin explicar '+usd(sinExp):''].filter(Boolean).join(' · ')}.</p>`:''}
+  <div><h3>Deuda con el proveedor: equipos pendientes de liquidar</h3>${(()=>{const L=eqs().filter(e=>consig(e)&&STK.includes(e.estado)).sort((a,b)=>(a.fecha_ingreso||'').localeCompare(b.fecha_ingreso||''));
+   return L.length?`<div class="scroll" style="max-height:420px;overflow:auto"><table class="cuenta"><thead><tr><th>Ingreso</th><th>Equipo</th><th>IMEI</th><th class="n">Costo mayorista</th></tr></thead><tbody>${L.map(e=>`<tr><td>${fd(e.fecha_ingreso)}</td><td>${esc(eqTxt(e))}${e.estado!=='EN STOCK'?` <span class="mut">· ${esc(e.estado.toLowerCase())}</span>`:''}${e.canje?' <span class="mut">· canje</span>':''}</td><td class="mut">${esc(e.imei||'')}</td><td class="n">${usd(e.costo)}</td></tr>`).join('')}<tr class="tot"><td colspan="3">Debés al proveedor (${L.length} ${L.length===1?'equipo':'equipos'})</td><td class="n">${usd(deu)}</td></tr></tbody></table></div>`:'<p class="mut">No tenés equipos en consignación sin vender: no le debés nada al proveedor por mercadería.</p>'})()}
+  <p class="mut">Cada equipo se cuenta una sola vez: entra a esta lista cuando lo cargás en Stock y sale cuando lo vendés. Los que marcaste como “Ya era mío” no se deben.</p>
   ${senPend?`<p class="mut">Señas cobradas de equipos todavía no vendidos: ${usd(senPend)}. No son ganancia ni patrimonio hasta que se concrete la venta.</p>`:''}</div>
   <div><h3>Sueldo</h3><table class="cuenta"><tbody>
    ${lin('Sueldo al empezar',I.SUELDO,'Saldo inicial al '+fd(F))}
@@ -761,21 +755,21 @@ function rCapital(){const C=S.cap;
   </tbody></table></div>
  </div>
  ${legacy?`<p class="warn">Hay ${legacy} “cobro de ganancias” cargado antes de este cambio. Ya no hace falta (la ganancia pasa sola a Sueldo), así que no se cuenta. Podés borrarlo abajo.</p>`:''}
- ${A.EFECTIVO<0||A.BANCO<0||A.SUELDO<0?`<p class="warn">Una cuenta quedó en negativo. Revisá el saldo inicial y de qué cuenta salieron los gastos.</p>`:''}
- ${Math.abs(dif)>=1?`<p class="warn">Control: hay ${usd(Math.abs(dif))} que no cuadran entre el resultado del período y el patrimonio. Revisalo o cargá un ajuste.</p>`:''}`;
+ ${A.EFECTIVO<0||A.BANCO<0||A.SUELDO<0?`<p class="warn">Una cuenta quedó en negativo. Revisá el saldo inicial y de qué cuenta salieron los gastos.</p>`:''}`;
+
  const hasta=hoy().slice(0,7),meses=[];let [yy,mm]=F.slice(0,7).split('-').map(Number);
  while(true){const k=yy+'-'+pad(mm);if(k>hasta)break;meses.push(k);if(++mm>12){mm=1;yy++}}
  const S0={...I};const R=meses.map(k=>{const fl=flujos(F,k),g=capPeriodo(F,k);CTAS.forEach(c=>S0[c]+=fl.neto[c]);const [a,b]=k.split('-').map(Number),sig=b===12?(a+1)+'-01-01':a+'-'+pad(b+1)+'-01';
   const m=k===hasta?mer:stockEn(sig),d=k===hasta?deu:deudaEn(sig),cg=(C.movs||[]).filter(x=>x.fecha>=F&&x.fecha.startsWith(k)&&esPase(x)&&movCta(x)==='PROVEEDOR').reduce((a,x)=>a+(x.importe||0),0);
-  return{k,fl,g,m,d,cg,su:S0.SUELDO,eb:S0.EFECTIVO+S0.BANCO,pat:m+S0.EFECTIVO+S0.BANCO+S0.SUELDO+S0.PROVEEDOR-senEn(F,sig)}});
- const cols=[['Ganancia de ventas → Sueldo',r=>usd(r.fl.gan),r=>r.fl.gan<0?'neg':'pos'],['Gastos',r=>r.g.gt?'−'+usd(r.g.gt):''],['Resultado neto del mes',r=>`<b>${usd(r.g.neta)}</b>`,r=>r.g.neta<0?'neg':'pos'],['Ingresó en consignación',r=>r.fl.com.PROVEEDOR?usd(r.fl.com.PROVEEDOR):''],['Retirado de Sueldo',r=>{const x=(C.movs||[]).filter(m=>m.fecha>=F&&m.fecha.startsWith(r.k)&&m.tipo!=='GANANCIA'&&movCta(m)==='SUELDO'&&(esPase(m)||movSig(m)<0)).reduce((a,m)=>a+(esPase(m)?(m.importe||0):-movSig(m)),0);return x?usd(x):''}],
+  return{k,fl,g,m,d,cg,su:S0.SUELDO,eb:S0.EFECTIVO+S0.BANCO,pat:m-d+S0.EFECTIVO+S0.BANCO+S0.SUELDO}});
+ const cols=[['Ganancia de ventas → Sueldo',r=>usd(r.fl.gan),r=>r.fl.gan<0?'neg':'pos'],['Gastos',r=>r.g.gt?'−'+usd(r.g.gt):''],['Resultado neto del mes',r=>`<b>${usd(r.g.neta)}</b>`,r=>r.g.neta<0?'neg':'pos'],['Retirado de Sueldo',r=>{const x=(C.movs||[]).filter(m=>m.fecha>=F&&m.fecha.startsWith(r.k)&&m.tipo!=='GANANCIA'&&movCta(m)==='SUELDO'&&(esPase(m)||movSig(m)<0)).reduce((a,m)=>a+(esPase(m)?(m.importe||0):-movSig(m)),0);return x?usd(x):''}],
   ['Mercadería',r=>usd(r.m),null,'sepl'],['Deuda no vendida',r=>usd(r.d)],['Sueldo',r=>usd(r.su),r=>r.su<0?'neg':''],['Efectivo + bancos',r=>usd(r.eb),r=>r.eb<0?'neg':''],['Patrimonio',r=>`<b>${usd(r.pat)}</b>`]];
  $('#capT').innerHTML=`<div class="scroll"><table><thead><tr><th>Mes</th>${cols.map(c=>`<th class="n ${c[3]||''}">${c[0]}</th>`).join('')}</tr></thead><tbody>${R.map(r=>`<tr><td style="white-space:nowrap">${esc(MESES[+r.k.slice(5)-1]+' '+r.k.slice(0,4))}${r.k===F.slice(0,7)&&F.slice(8)!=='01'?`<div class="mut">desde el ${fd(F)}</div>`:''}</td>${cols.map(c=>`<td class="n ${c[2]?c[2](r):''} ${c[3]||''}">${c[1](r)}</td>`).join('')}</tr>`).join('')}</tbody></table></div><p class="mut">Las primeras columnas muestran lo que pasó en el mes; las de la derecha, cómo quedó cada saldo al cerrar el mes.</p>`;
  const M=[...(C.movs||[])].sort((a,b)=>(b.fecha||'').localeCompare(a.fecha||''));
  const ctaTxt=m=>esPase(m)?`${CTAN[movCta(m)]} → ${CTAN[movDest(m)]}`:CTAN[movCta(m)];
  $('#capM').innerHTML=M.length?`<table class="stack"><thead><tr><th>Fecha</th><th>Tipo</th><th>Cuenta</th><th>Detalle</th><th class="n">Importe</th><th></th></tr></thead><tbody>${M.map(m=>`<tr><td>${fd(m.fecha)}${m.fecha<F?'<div class="mut">antes del saldo inicial: no cuenta</div>':''}</td><td>${esc(MOVN[m.tipo]||m.tipo)}</td><td>${esc(ctaTxt(m))}</td><td>${esc(m.nota||'')}</td><td class="n ${esPase(m)?'':movSig(m)<0?'neg':'pos'}">${usd(esPase(m)?m.importe:movSig(m))}</td><td><div class="act"><button data-ecm="${esc(m.id)}">Editar</button><button data-dcm="${esc(m.id)}">Borrar</button></div></td></tr>`).join('')}</tbody></table>`:'<p class="mut">Todavía no hay movimientos.</p>'}
 function capCalc(){const f=$('#fCap'),F=f.fecha.value,ef=num(f.efectivo.value),bc=num(f.bancos.value),su=num(f.sueldo.value),gp=num(f.gan_prov.value),mer=F?stockAl(F):0,de=F?deudaEn(F):0;
- $('#capCalc').innerHTML=`<b>Mercadería</b> (se calcula sola desde Stock, al costo${F?', al '+fd(F):''}): <b>${usd(mer)}</b>, de la cual <b>${usd(de)}</b> es consignación que se le debe al proveedor.<br><b>Cuenta con el proveedor</b>: ganancia a favor ${usd(gp)} − deuda ${usd(de)} = <b>${usd(gp-de)}</b><br><b>Dinero disponible</b>: sueldo ${usd(su)} + efectivo ${usd(ef)} + bancos ${usd(bc)} = <b>${usd(su+ef+bc)}</b><br><b>Patrimonio inicial: ${usd(mer-de+gp+su+ef+bc)}</b>`}
+ $('#capCalc').innerHTML=`<b>Mercadería</b> (se calcula sola desde Stock, al costo${F?', al '+fd(F):''}): <b>${usd(mer)}</b>, de la cual <b>${usd(de)}</b> es consignación (se le debe al proveedor).<br><b>Dinero disponible</b>: sueldo ${usd(su)} + efectivo ${usd(ef)} + bancos ${usd(bc)} = <b>${usd(su+ef+bc)}</b><br><b>Patrimonio inicial: ${usd(mer-de+su+ef+bc)}</b>`}
 function abrirCap(){if(!need())return;const f=$('#fCap'),C=S.cap;f.reset();$('#eCap').textContent='';
  f.fecha.value=C&&C.fecha||hoy();f.efectivo.value=C&&C.efectivo||'';f.bancos.value=C&&C.bancos||'';f.sueldo.value=C?(C.sueldo??C.proveedor??'')||'':'';f.gan_prov.value=C&&C.gan_prov||'';capCalc();$('#dCap').showModal()}
 let cmId=null;
@@ -960,7 +954,7 @@ $('#wCopy').onclick=async()=>{const {ok}=cliFiltrados();const ns=[...new Set([..
 let gasId=null;
 const gCalc=()=>{const f=$('#fGas'),ar=f.moneda.value==='ARS',imp=num(f.importe.value),c=num(f.cotizacion.value);$('#gCotL').hidden=!ar;$('#gUsd').innerHTML=imp?(ar?(c?`Equivale a <b>${esc(usd(imp/c))}</b>`:'<span class="neg">Falta la cotización</span>'):`<b>${esc(usd(imp))}</b>`):'<span class="mut">Se descuenta de la ganancia del mes de la fecha.</span>'};
 function abrirGas(id){if(!need())return;gasId=id;const f=$('#fGas'),g=id?S.ga.get(id):null;f.reset();$('#eGas').textContent='';$('#hGas').textContent=id?'Editar gasto':'Nuevo gasto';
- if(g){f.fecha.value=g.fecha;f.categoria.value=g.categoria;f.detalle.value=g.detalle||'';f.moneda.value=g.moneda;f.importe.value=g.importe;f.cotizacion.value=g.cotizacion||cotHoy()||'';f.cuenta.value=g.cuenta||'EFECTIVO'}else{f.fecha.value=hoy();f.cotizacion.value=cotHoy()||''}
+ if(g){f.fecha.value=g.fecha;f.categoria.value=g.categoria;f.detalle.value=g.detalle||'';f.moneda.value=g.moneda;f.importe.value=g.importe;f.cotizacion.value=g.cotizacion||cotHoy()||'';f.cuenta.value=g.cuenta==='PROVEEDOR'?'SUELDO':g.cuenta||'EFECTIVO'}else{f.fecha.value=hoy();f.cotizacion.value=cotHoy()||''}
  gCalc();$('#dGas').showModal()}
 $('#bGas').onclick=()=>abrirGas(null);$('#fGas').addEventListener('input',gCalc);
 $('#fGas').onsubmit=async ev=>{ev.preventDefault();const f=ev.target,mo=f.moneda.value,imp=num(f.importe.value),c=mo==='ARS'?num(f.cotizacion.value):0;
