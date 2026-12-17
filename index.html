@@ -6,7 +6,7 @@
 <title>Gestión KB</title>
 <link rel="icon" href="icon180.png"><link rel="apple-touch-icon" href="icon180.png">
 <meta name="theme-color" content="#0b2540">
-<meta name="kb-version" content="20261217174657">
+<meta name="kb-version" content="20261217175000">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700;800&display=swap" rel="stylesheet">
 <style>
@@ -182,6 +182,9 @@ h2{font-size:24px;margin:26px 0 12px}
 <section id="v-resumen" hidden>
 <div class="bar"><label for="yR"><b>Año</b></label><select id="yR"></select><span class="sp"></span><button id="cpR">Copiar para Sheets</button></div>
 <div id="tR"></div>
+<h2>Auditoría de la ganancia neta</h2>
+<div class="bar"><select id="aM" aria-label="Mes a auditar"></select><span class="mut">Cada importe que suma o resta, uno por uno.</span></div>
+<div id="tA"></div>
 <h2>Ventas para el proveedor (solo costo)</h2>
 <div class="bar"><select id="pP" aria-label="Período"><option value="">Todo el año</option></select><select id="vP" aria-label="Proveedor"><option value="">Todos los proveedores</option></select><span class="mut" id="nP"></span><span class="sp"></span><button class="g" id="cpP">Copiar para Sheets</button></div>
 <p class="mut" style="margin-top:-6px">Copia una fila por equipo vendido: fecha de ingreso, marca, modelo, GB, color, batería, IMEI, fecha de venta y costo. No incluye el precio de venta.</p>
@@ -652,7 +655,7 @@ function rResumen(){const y=$('#yR').value||String(new Date().getFullYear());con
  $('#tR3').innerHTML=cats.length?`<div class="scroll"><table><thead><tr><th>Mes</th>${cats.map(c=>`<th class="n">${esc(c)}</th>`).join('')}<th class="n">Total</th></tr></thead><tbody>${[...RES,T].map((r,i)=>`<tr class="${i===12?'tot':''}"><td>${esc(r.n)}</td>${cats.map(c=>`<td class="n">${r.gc[c]?usd(r.gc[c]):''}</td>`).join('')}<td class="n"><b>${r.gas?usd(r.gas):''}</b></td></tr>`).join('')}</tbody></table></div>`:'<p class="mut">Sin gastos cargados este año.</p>';
  $('#tR2').innerHTML=`<div class="scroll"><table><thead><tr><th>Mes</th>${keys.map(k=>`<th class="n">${esc(k)}</th>`).join('')}<th class="n">Total US$</th><th class="n">Pesos recibidos</th></tr></thead><tbody>${[...RES,T].map((r,i)=>`<tr class="${i===12?'tot':''}"><td>${esc(r.n)}</td>${keys.map(k=>`<td class="n">${r.met[k]?usd(r.met[k]):''}</td>`).join('')}<td class="n"><b>${usd(r.cob)}</b></td><td class="n">${r.ar?ars(r.ar):''}</td></tr>`).join('')}</tbody></table></div>`;
  const mx=Math.max(1,...RES.map(r=>Math.abs(r.g)));
- rEstad(y);rProv(y);
+ rEstad(y);rProv(y);rAudit(y);
  $('#gR').innerHTML=RES.map(r=>`<div style="display:grid;grid-template-columns:6.5em minmax(0,1fr) 7.5em;gap:10px;align-items:center;margin:5px 0"><span>${esc(r.n)}</span><span style="height:22px;border-radius:6px;background:${r.g<0?'var(--red)':'var(--acc)'};width:${r.g?Math.max(1,Math.abs(r.g)/mx*100):0}%"></span><span style="text-align:right;font-weight:700">${r.g?usd(r.g):''}</span></div>`).join('')}
 
 /* ---------- capital ---------- */
@@ -800,6 +803,35 @@ let cmId=null;
 function cmUI(){const f=$('#fCm'),gn=f.tipo.value==='GANANCIA',tr=f.tipo.value==='TRANSF'||gn,su=f.tipo.value==='SUELDO';$('#lDest').hidden=!tr;$('#lCta').hidden=gn;$('#lCta').closest('label').hidden=gn;$('#lCta').textContent=tr||su?'Desde':'Cuenta';if(gn&&!['SUELDO','EFECTIVO','BANCO'].includes(f.destino.value))f.destino.value='SUELDO';if(su&&f.cuenta.value==='SUELDO')f.cuenta.value='EFECTIVO';if(tr&&f.destino.value===f.cuenta.value)f.destino.value=f.cuenta.value==='BANCO'?'PROVEEDOR':'BANCO'}
 function abrirCm(id,tipo){if(!need())return;cmId=id;const f=$('#fCm'),m=id?(S.cap.movs||[]).find(x=>x.id===id):null;f.reset();$('#eCm').textContent='';$('#hCm').textContent=m?'Editar movimiento':'Movimiento de plata';
  if(m){f.fecha.value=m.fecha;f.tipo.value=m.tipo;f.cuenta.value=movCta(m);f.destino.value=esPase(m)?movDest(m):'BANCO';f.importe.value=m.importe;f.nota.value=m.nota||''}else{f.fecha.value=hoy();if(tipo==='RETSUE'){f.tipo.value='RETIRO';f.cuenta.value='SUELDO';f.nota.value='Retiro sueldo '+MESES[new Date().getMonth()].toLowerCase();$('#hCm').textContent='Retirar de Sueldo'}}cmUI();$('#dCm').showModal()}
+function rAudit(y){const sel=$('#aM');if(sel.options.length!==12||sel.dataset.y!==y){const v=sel.value;sel.innerHTML=MESES.map((n,i)=>`<option value="${y}-${pad(i+1)}">${n} ${y}</option>`).join('');sel.dataset.y=y;sel.value=v&&v.startsWith(y)?v:(hoy().startsWith(y)?hoy().slice(0,7):y+'-12')}
+ const m=sel.value,E=eqs(),P=pgs(),en=d=>(d||'').startsWith(m),r=RES[+m.slice(5)-1];
+ const ven=E.filter(e=>isVenta(e)&&en(e.fecha_venta)).sort((a,b)=>a.fecha_venta.localeCompare(b.fecha_venta));
+ const vou=P.filter(p=>p.metodo==='Voucher'&&en(p.fecha)),gs=gas().filter(g=>en(g.fecha)).sort((a,b)=>a.fecha.localeCompare(b.fecha));
+ const fal=E.filter(e=>(e.cambio&&e.estado==='VENDIDO'&&en(e.fecha_venta))||(e.estado==='BAJA'&&en(e.baja_fecha)));
+ const spd=P.filter(p=>p.sena_perdida&&en(p.fecha)),cjs=canjes().filter(e=>en(e.canje_fecha));
+ const S_=a=>a.reduce((x,y)=>x+y,0),fac=S_(ven.map(e=>e.precio_venta||0)),cos=S_(ven.map(e=>e.costo||0)),tv=S_(vou.map(p=>p.importe_usd||0)),tg=S_(gs.map(g=>g.importe_usd||0)),tf=S_(fal.map(e=>e.costo||0)),ts=S_(spd.map(p=>p.importe_usd||0)),tc=S_(cjs.map(cjDif));
+ const neta=fac-cos-tv-tg-tf+ts+tc,eqN=id=>{const e=S.eq.get(id);return e?eqTxt(e):''};
+ const lin=(sig,t,v,n,c='')=>`<tr class="${c}"><td>${sig} ${t}${n!=null?` <span class="mut">(${n})</span>`:''}</td><td class="n ${v<0?'neg':''}">${v<0?'−':''}${usd(Math.abs(v))}</td></tr>`;
+ const det=(t,cab,filas,tot)=>filas.length?`<details class="aud"><summary>${t} · ${filas.length} · <b>${tot}</b></summary><div class="scroll"><table class="cuenta"><thead><tr>${cab.map((c,i)=>`<th class="${i>=cab.length-1||/US\$|Precio|Costo|Toma|Proveedor|Dif/.test(c)?'n':''}">${c}</th>`).join('')}</tr></thead><tbody>${filas.join('')}</tbody></table></div></details>`:'';
+ $('#tA').innerHTML=`<div class="duo"><div><h3>Cuenta de ${esc(MESES[+m.slice(5)-1].toLowerCase())}</h3><table class="cuenta"><tbody>
+  ${lin('','Precio de venta de los teléfonos',fac,ven.length+' ventas')}
+  ${lin('−','Costo mayorista',-cos)}
+  <tr class="tot"><td>= Ganancia bruta (precio − costo)</td><td class="n">${usd(fac-cos)}</td></tr>
+  ${lin('−','Vouchers usados como pago',-tv,vou.length)}
+  ${lin('−','Gastos',-tg,gs.length)}
+  ${lin('−','Fallas (cambios por garantía y bajas)',-tf,fal.length)}
+  ${lin('+','Señas perdidas (el cliente no retiró)',ts,spd.length)}
+  ${lin(tc<0?'−':'+','Diferencias de planes canje',tc,cjs.length)}
+  <tr class="tot"><td>= Ganancia neta del mes</td><td class="n ${neta<0?'neg':''}">${usd(neta)}</td></tr>
+ </tbody></table><p class="mut">${Math.abs(neta-r.g)<.01?'✓ Coincide con la ganancia neta de la tabla de arriba.':'⚠ No coincide con la tabla de arriba ('+usd(r.g)+').'} En Capital, las “ganancias netas del mes” son esta misma cuenta sin restar los gastos (${usd(neta+tg)}), porque los gastos se descuentan de Sueldo.</p></div>
+ <div><h3>Detalle de cada concepto</h3>
+  ${det('Ventas',['Fecha','Equipo','Cliente','Precio','Costo','Dif.'],ven.map(e=>`<tr><td>${fd(e.fecha_venta)}</td><td>${esc(eqTxt(e))}${e.cambio?' <span class="mut">· cambio por garantía</span>':''}</td><td>${esc(e.cliente||'')}</td><td class="n">${usd(e.precio_venta)}</td><td class="n">${usd(e.costo)}</td><td class="n ${(e.precio_venta||0)-(e.costo||0)<0?'neg':''}">${usd((e.precio_venta||0)-(e.costo||0))}</td></tr>`),usd(fac-cos))}
+  ${det('Vouchers',['Fecha','Cliente','Equipo','US$'],vou.map(p=>`<tr><td>${fd(p.fecha)}</td><td>${esc(p.cliente||'')}</td><td>${esc(eqN(p.equipo_id))}</td><td class="n">−${usd(p.importe_usd)}</td></tr>`),'−'+usd(tv))}
+  ${det('Gastos',['Fecha','Categoría','Detalle','US$'],gs.map(g=>`<tr><td>${fd(g.fecha)}</td><td>${esc(g.categoria||'')}</td><td>${esc(g.detalle||'')}</td><td class="n">−${usd(g.importe_usd)}</td></tr>`),'−'+usd(tg))}
+  ${det('Fallas',['Fecha','Equipo','Tipo','Costo'],fal.map(e=>`<tr><td>${fd(e.estado==='BAJA'?e.baja_fecha:e.fecha_venta)}</td><td>${esc(eqTxt(e))}</td><td>${e.estado==='BAJA'?'Dado de baja':'Entregado como cambio'}</td><td class="n">−${usd(e.costo)}</td></tr>`),'−'+usd(tf))}
+  ${det('Señas perdidas',['Fecha','Cliente','Equipo','US$'],spd.map(p=>`<tr><td>${fd(p.fecha)}</td><td>${esc(p.cliente||'')}</td><td>${esc(eqN(p.equipo_id))}</td><td class="n">+${usd(p.importe_usd)}</td></tr>`),'+'+usd(ts))}
+  ${det('Planes canje',['Fecha','Cliente','Equipo recibido','Toma','Proveedor','Dif.'],cjs.map(e=>`<tr><td>${fd(e.canje_fecha)}</td><td>${esc(e.canje_cliente||'')}</td><td>${esc(eqTxt(e))}</td><td class="n">${usd(e.canje_toma)}</td><td class="n">${e.canje_prov!=null?usd(e.canje_prov):'a confirmar'}</td><td class="n ${cjDif(e)<0?'neg':''}">${cjDif(e)>0?'+':''}${usd(cjDif(e))}</td></tr>`),(tc>=0?'+':'−')+usd(Math.abs(tc)))}
+  <p class="mut">Tocá cada concepto para ver los registros.</p></div></div>`}
 let PROV=[];
 function rProv(y){const sp=$('#pP');if(sp.options.length<13)MESES.forEach((n,i)=>sp.add(new Option(n,pad(i+1))));
  const sv=$('#vP'),pv=sv.value,todos=[...new Set(eqs().map(e=>(e.proveedor||'').trim().toUpperCase()).filter(Boolean))].sort();
@@ -849,7 +881,7 @@ TINFO.forEach(([k,n,c,d])=>{const s=$('#v-'+k);s.style.setProperty('--tc',c);s.i
 $$('.kp a').forEach(a=>{const t=TINFO.find(x=>x[0]===a.dataset.i);a.style.setProperty('--tc',t[2]);a.querySelector('i').innerHTML=svg(t[0])});
 addEventListener('hashchange',()=>{$('#qG').value='';showTab()});showTab();
 $('#qG').addEventListener('input',render);
-['#fM','#mX','#fF','#fS','#mV','#mC','#mG','#yR','#fW','#pE','#tE','#pP','#vP'].forEach(s=>$(s).addEventListener('input',e=>{e.target.dataset.v=e.target.value;S.lim=300;render()}));
+['#fM','#mX','#fF','#fS','#mV','#mC','#mG','#yR','#fW','#pE','#tE','#pP','#vP','#aM'].forEach(s=>$(s).addEventListener('input',e=>{e.target.dataset.v=e.target.value;S.lim=300;render()}));
 $('#dolar').addEventListener('change',async()=>{const v=num($('#dolar').value);if(!v||!need())return;try{await retry(()=>db.doc('config/dolar').set({valor:v,fecha:hoy()}));S.dolar={valor:v,fecha:hoy()};render()}catch(e){status(msgErr(e))}});
 
 /* ---------- líneas de pago ---------- */
@@ -1281,6 +1313,7 @@ iniciar();
 </script>
 <style>
 /* ===== tema profesional ===== */
+details.aud{border:1px solid var(--line);border-radius:10px;background:var(--bg);margin:0 0 8px}details.aud summary{cursor:pointer;padding:9px 12px;font-weight:700}details.aud[open] summary{border-bottom:1px solid var(--line)}details.aud table.cuenta{border:0;border-radius:0}
 .cjl{margin-top:3px}.ex.pe .pdif{align-self:center;font-size:14px}
 .ckg{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;margin-bottom:6px}
 .ck{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:grid;gap:2px;box-shadow:0 1px 2px #0b25400d;border-top:3px solid var(--line)}
