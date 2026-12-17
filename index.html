@@ -6,7 +6,7 @@
 <title>Gestión KB</title>
 <link rel="icon" href="icon180.png"><link rel="apple-touch-icon" href="icon180.png">
 <meta name="theme-color" content="#0b2540">
-<meta name="kb-version" content="20261216224752">
+<meta name="kb-version" content="20261216225427">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700;800&display=swap" rel="stylesheet">
 <style>
@@ -724,11 +724,11 @@ function rCapital(){const C=S.cap;
  const extraProv=A.PROVEEDOR+deu-senPend;
  const cS=e=>consig(e)&&salida(e)&&salida(e)>=F,dVen=eqs().filter(e=>cS(e)&&e.estado==='VENDIDO').reduce((a,e)=>a+(e.costo||0),0),nVen=eqs().filter(e=>cS(e)&&e.estado==='VENDIDO').length,dBaj=eqs().filter(e=>cS(e)&&e.estado==='BAJA').reduce((a,e)=>a+(e.costo||0),0),dDev=eqs().filter(e=>cS(e)&&e.estado==='DEVUELTO').reduce((a,e)=>a+(e.costo||0),0);
  const nIng=eqs().filter(e=>e.pago_cuenta!=='INICIAL'&&consig(e)&&e.fecha_ingreso>=F).length;
- const mesAct=hoy().slice(0,7),gMes=capPeriodo(F,mesAct);
+ const mesAct=hoy().slice(0,7),gMes=capPeriodo('',mesAct),gvMes=gMes.vb-gMes.vou+gMes.cj-gMes.fal+gMes.spd;
  const legacy=(C.movs||[]).filter(m=>m.tipo==='GANANCIA').length;
  $('#capK').innerHTML=`<div class="ckg tres">
   ${card('Debés al proveedor',deu,`Costo mayorista de ${nCon} ${nCon===1?'equipo':'equipos'} en consignación sin vender`,'dn')}
-  ${card('Ganancia neta de ventas · '+MESES[+mesAct.slice(5)-1],gMes.vb-gMes.vou+gMes.cj-gMes.fal+gMes.spd,`${gMes.n} ${gMes.n===1?'teléfono vendido':'teléfonos vendidos'}${mesAct===F.slice(0,7)&&F.slice(8)!=='01'?' desde el '+fd(F):''} · resultado del mes después de gastos ${usd(gMes.neta)}`,'up')}
+  ${card('Resultado neto · '+MESES[+mesAct.slice(5)-1]+' completo',gMes.neta,`${gMes.n} ${gMes.n===1?'teléfono vendido':'teléfonos vendidos'} del 1 al ${new Date(+mesAct.slice(0,4),+mesAct.slice(5),0).getDate()}: ganancia de ventas ${usd(gvMes)}${gMes.gt?' − gastos '+usd(gMes.gt):''}`,gMes.neta<0?'dn':'up')}
   ${card('Sueldo acumulado',A.SUELDO,'Tu ganancia, aunque todavía no la hayas retirado','sue')}
  </div>
  <div class="ckg tres" style="margin-top:10px">
@@ -759,12 +759,12 @@ function rCapital(){const C=S.cap;
 
  const hasta=hoy().slice(0,7),meses=[];let [yy,mm]=F.slice(0,7).split('-').map(Number);
  while(true){const k=yy+'-'+pad(mm);if(k>hasta)break;meses.push(k);if(++mm>12){mm=1;yy++}}
- const S0={...I};const R=meses.map(k=>{const fl=flujos(F,k),g=capPeriodo(F,k);CTAS.forEach(c=>S0[c]+=fl.neto[c]);const [a,b]=k.split('-').map(Number),sig=b===12?(a+1)+'-01-01':a+'-'+pad(b+1)+'-01';
+ const S0={...I};const R=meses.map(k=>{const fl=flujos(F,k),g=capPeriodo(F,k),gm=capPeriodo('',k);CTAS.forEach(c=>S0[c]+=fl.neto[c]);const [a,b]=k.split('-').map(Number),sig=b===12?(a+1)+'-01-01':a+'-'+pad(b+1)+'-01';
   const m=k===hasta?mer:stockEn(sig),d=k===hasta?deu:deudaEn(sig),cg=(C.movs||[]).filter(x=>x.fecha>=F&&x.fecha.startsWith(k)&&esPase(x)&&movCta(x)==='PROVEEDOR').reduce((a,x)=>a+(x.importe||0),0);
-  return{k,fl,g,m,d,cg,su:S0.SUELDO,eb:S0.EFECTIVO+S0.BANCO,pat:m-d+S0.EFECTIVO+S0.BANCO+S0.SUELDO}});
- const cols=[['Ganancia de ventas → Sueldo',r=>usd(r.fl.gan),r=>r.fl.gan<0?'neg':'pos'],['Gastos',r=>r.g.gt?'−'+usd(r.g.gt):''],['Resultado neto del mes',r=>`<b>${usd(r.g.neta)}</b>`,r=>r.g.neta<0?'neg':'pos'],['Retirado de Sueldo',r=>{const x=(C.movs||[]).filter(m=>m.fecha>=F&&m.fecha.startsWith(r.k)&&m.tipo!=='GANANCIA'&&movCta(m)==='SUELDO'&&(esPase(m)||movSig(m)<0)).reduce((a,m)=>a+(esPase(m)?(m.importe||0):-movSig(m)),0);return x?usd(x):''}],
+  return{k,fl,g,gm,m,d,cg,su:S0.SUELDO,eb:S0.EFECTIVO+S0.BANCO,pat:m-d+S0.EFECTIVO+S0.BANCO+S0.SUELDO}});
+ const cols=[['Ganancia de ventas',r=>usd(r.gm.neta+r.gm.gt),r=>r.gm.neta+r.gm.gt<0?'neg':'pos'],['Gastos',r=>r.gm.gt?'−'+usd(r.gm.gt):''],['Resultado neto del mes',r=>`<b>${usd(r.gm.neta)}</b>`,r=>r.gm.neta<0?'neg':'pos'],['Sumado a Sueldo',r=>usd(r.fl.gan)],['Retirado de Sueldo',r=>{const x=(C.movs||[]).filter(m=>m.fecha>=F&&m.fecha.startsWith(r.k)&&m.tipo!=='GANANCIA'&&movCta(m)==='SUELDO'&&(esPase(m)||movSig(m)<0)).reduce((a,m)=>a+(esPase(m)?(m.importe||0):-movSig(m)),0);return x?usd(x):''}],
   ['Mercadería',r=>usd(r.m),null,'sepl'],['Deuda no vendida',r=>usd(r.d)],['Sueldo',r=>usd(r.su),r=>r.su<0?'neg':''],['Efectivo + bancos',r=>usd(r.eb),r=>r.eb<0?'neg':''],['Patrimonio',r=>`<b>${usd(r.pat)}</b>`]];
- $('#capT').innerHTML=`<div class="scroll"><table><thead><tr><th>Mes</th>${cols.map(c=>`<th class="n ${c[3]||''}">${c[0]}</th>`).join('')}</tr></thead><tbody>${R.map(r=>`<tr><td style="white-space:nowrap">${esc(MESES[+r.k.slice(5)-1]+' '+r.k.slice(0,4))}${r.k===F.slice(0,7)&&F.slice(8)!=='01'?`<div class="mut">desde el ${fd(F)}</div>`:''}</td>${cols.map(c=>`<td class="n ${c[2]?c[2](r):''} ${c[3]||''}">${c[1](r)}</td>`).join('')}</tr>`).join('')}</tbody></table></div><p class="mut">Las primeras columnas muestran lo que pasó en el mes; las de la derecha, cómo quedó cada saldo al cerrar el mes.</p>`;
+ $('#capT').innerHTML=`<div class="scroll"><table><thead><tr><th>Mes</th>${cols.map(c=>`<th class="n ${c[3]||''}">${c[0]}</th>`).join('')}</tr></thead><tbody>${R.map(r=>`<tr><td style="white-space:nowrap">${esc(MESES[+r.k.slice(5)-1]+' '+r.k.slice(0,4))}${r.k===F.slice(0,7)&&F.slice(8)!=='01'?`<div class="mut">saldo inicial el ${fd(F)}</div>`:''}</td>${cols.map(c=>`<td class="n ${c[2]?c[2](r):''} ${c[3]||''}">${c[1](r)}</td>`).join('')}</tr>`).join('')}</tbody></table></div><p class="mut">Las primeras columnas muestran lo que pasó en el mes; las de la derecha, cómo quedó cada saldo al cerrar el mes.</p>`;
  const M=[...(C.movs||[])].sort((a,b)=>(b.fecha||'').localeCompare(a.fecha||''));
  const ctaTxt=m=>esPase(m)?`${CTAN[movCta(m)]} → ${CTAN[movDest(m)]}`:CTAN[movCta(m)];
  $('#capM').innerHTML=M.length?`<table class="stack"><thead><tr><th>Fecha</th><th>Tipo</th><th>Cuenta</th><th>Detalle</th><th class="n">Importe</th><th></th></tr></thead><tbody>${M.map(m=>`<tr><td>${fd(m.fecha)}${m.fecha<F?'<div class="mut">antes del saldo inicial: no cuenta</div>':''}</td><td>${esc(MOVN[m.tipo]||m.tipo)}</td><td>${esc(ctaTxt(m))}</td><td>${esc(m.nota||'')}</td><td class="n ${esPase(m)?'':movSig(m)<0?'neg':'pos'}">${usd(esPase(m)?m.importe:movSig(m))}</td><td><div class="act"><button data-ecm="${esc(m.id)}">Editar</button><button data-dcm="${esc(m.id)}">Borrar</button></div></td></tr>`).join('')}</tbody></table>`:'<p class="mut">Todavía no hay movimientos.</p>'}
