@@ -6,7 +6,7 @@
 <title>Gestión KB</title>
 <link rel="icon" href="icon180.png"><link rel="apple-touch-icon" href="icon180.png">
 <meta name="theme-color" content="#0b2540">
-<meta name="kb-version" content="20261217180122">
+<meta name="kb-version" content="20261217181457">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700;800&display=swap" rel="stylesheet">
 <style>
@@ -557,7 +557,7 @@ function rGastos(){const m=$('#mG').value;const l=gas().filter(g=>!m||(g.fecha||
 function kpis(){const all=eqs(),st=all.filter(disp),m=mesAct(),vm=all.filter(e=>isVenta(e)&&(e.fecha_venta||'').startsWith(m));
  const vouM=pgs().filter(p=>p.metodo==='Voucher'&&(p.fecha||'').startsWith(m)).reduce((a,p)=>a+(p.importe_usd||0),0);
  $('#k1').textContent=st.filter(e=>e.estado==='EN STOCK').length;$('#k2').textContent=usd(st.reduce((a,e)=>a+(e.costo||0),0));
- $('#k3').textContent=usd(vm.reduce((a,e)=>a+(e.precio_venta||0),0));$('#k4').textContent=usd(vm.reduce((a,e)=>a+(e.precio_venta||0)-(e.costo||0),0));
+ $('#k3').textContent=usd(vm.reduce((a,e)=>a+(e.precio_venta||0),0));$('#k4').textContent=usd(vm.reduce((a,e)=>a+ganE(e),0));
  $('#k5').textContent=usd(pgs().filter(p=>p.metodo!=='Voucher'&&(p.fecha||'').startsWith(m)).reduce((a,p)=>a+(p.importe_usd||0),0));$('#k6').textContent=st.filter(e=>diasEq(e)>=30).length;
  const di=$('#dolar');if(document.activeElement!==di)di.value=S.dolar&&S.dolar.valor?S.dolar.valor:'';
  $('#dolTxt').textContent=!S.dolar||!S.dolar.valor?'cargalo para hoy':S.dolar.fecha===hoy()?'actualizado hoy':'del '+fd(S.dolar.fecha)+', actualizalo'}
@@ -595,6 +595,9 @@ function rStock(){const f=$('#fS').value;
  $('#tS').innerHTML=`<p class="mut">${l.length} equipos · costo total ${usd(l.reduce((a,e)=>a+(e.costo||0),0))}</p>${tablaEq(l.slice(0,S.lim))}${l.length>S.lim?`<button class="more" data-more>Mostrar más (${l.length-S.lim} restantes)</button>`:''}`}
 
 /* ---------- plan canje ---------- */
+/* voucher usado en la venta de ese equipo y ganancia de cada venta */
+const vouE=e=>pgs().filter(p=>p.metodo==='Voucher'&&p.equipo_id===e.id).reduce((a,p)=>a+(p.importe_usd||0),0);
+const ganE=e=>(e.precio_venta||0)-(e.costo||0)-vouE(e);
 const cjDif=e=>e.canje&&e.canje_prov!=null?(e.canje_prov||0)-(e.canje_toma||0):0;
 const canjes=()=>eqs().filter(e=>e.canje);
 const difCj=pre=>canjes().filter(e=>(e.canje_fecha||'').startsWith(pre)).reduce((a,e)=>a+cjDif(e),0);
@@ -606,10 +609,10 @@ function rCanjes(m){const l=canjes().filter(e=>!m||(e.canje_fecha||'').startsWit
  <table class="stack"><thead><tr><th>Fecha</th><th>Cliente</th><th>Equipo recibido</th><th class="n">Valor de toma</th><th class="n">Costo proveedor</th><th class="n">Diferencia</th><th>Estado</th><th></th></tr></thead><tbody>${l.map(e=>`<tr><td>${fd(e.canje_fecha)}</td><td>${esc(e.canje_cliente||'MOSTRADOR')}</td><td><b>${esc(eqTxt(e))}</b><div class="mut">${esc(e.bateria||'')} · ${esc(e.imei||'')}</div></td><td class="n">${usd(e.canje_toma)}</td><td class="n">${e.canje_prov!=null?usd(e.canje_prov):'<span class="tag t-am">A confirmar</span>'}</td><td class="n ${cjDif(e)<0?'neg':'pos'}">${e.canje_prov!=null?(cjDif(e)>0?'+':'')+usd(cjDif(e)):''}</td><td>${tagE(e.estado)}</td><td><div class="act"><button data-cj="${esc(e.id)}">${e.canje_prov!=null?'Editar canje':'Cargar costo proveedor'}</button></div></td></tr>`).join('')}</tbody></table>`}
 function rVentas(){const m=$('#mV').value;const P=pgs();
  const l=eqs().filter(e=>isVenta(e)&&(!m||(e.fecha_venta||'').startsWith(m))).sort((a,b)=>(b.fecha_venta||'').localeCompare(a.fecha_venta||''));
- const fac=l.reduce((a,e)=>a+(e.precio_venta||0),0),cos=l.reduce((a,e)=>a+(e.costo||0),0);
- const dcj=difCj(m);$('#cV').innerHTML=`<span><b>${l.length}</b> equipos</span><span>Facturado <b>${usd(fac)}</b></span><span>Costo <b>${usd(cos)}</b></span><span>Ganancia neta <b>${usd(fac-cos)}</b></span>`;rCanjes(m);
+ const fac=l.reduce((a,e)=>a+(e.precio_venta||0),0),cos=l.reduce((a,e)=>a+(e.costo||0),0),vt=l.reduce((a,e)=>a+vouE(e),0);
+ const dcj=difCj(m);$('#cV').innerHTML=`<span><b>${l.length}</b> equipos</span><span>Facturado <b>${usd(fac)}</b></span><span>Costo <b>${usd(cos)}</b></span>${vt?`<span>Vouchers <b>−${usd(vt)}</b></span>`:''}<span>Ganancia neta <b>${usd(fac-cos-vt)}</b></span>`;rCanjes(m);
  if(!l.length){$('#tV').innerHTML='<div class="empty">No hay ventas en este período. Se registran desde Stock con el botón “Vender”.</div>';return}
- $('#tV').innerHTML=`<table class="stack"><thead><tr><th>Fecha</th><th>Equipo</th><th>Cliente</th><th class="n">Precio</th><th class="n">Ganancia</th><th>Cómo pagó</th><th></th></tr></thead><tbody>${l.slice(0,S.lim).map(e=>{const ps=cobradoDe(P,e.id),vd=ps.filter(p=>p.metodo==='Voucher').reduce((a,p)=>a+(p.importe_usd||0),0),cjs=canjes().filter(x=>x.canje_venta===e.id),g=(e.precio_venta||0)-(e.costo||0);
+ $('#tV').innerHTML=`<table class="stack"><thead><tr><th>Fecha</th><th>Equipo</th><th>Cliente</th><th class="n">Precio</th><th class="n">Ganancia</th><th>Cómo pagó</th><th></th></tr></thead><tbody>${l.slice(0,S.lim).map(e=>{const ps=cobradoDe(P,e.id),vd=ps.filter(p=>p.metodo==='Voucher').reduce((a,p)=>a+(p.importe_usd||0),0),cjs=canjes().filter(x=>x.canje_venta===e.id),g=(e.precio_venta||0)-(e.costo||0)-vd;
  return `<tr><td>${fd(e.fecha_venta)}</td><td><b>${esc(eqTxt(e))}</b><div class="mut">${esc(e.imei)}</div><div style="margin-top:4px">${garTxt(e)}</div>${e.garantia_enviada?`<div class="mut">✓ Garantía enviada el ${fd(e.garantia_enviada)}</div>`:''}${e.reclamo?`<div class="mut" style="color:var(--red)">Reclamo: ${esc(e.reclamo)}</div>`:''}</td><td>${esc(e.cliente||'MOSTRADOR')}</td><td class="n">${usd(e.precio_venta)}</td><td class="n ${g<0?'neg':'pos'}">${usd(g)}</td><td>${ps.length?ps.map(p=>`<div>${pagoTxt(p)}</div>`).join(''):'<span class="mut">Sin pagos</span>'}${cjs.map(x=>`<div class="mut cjl">Canje ${esc(x.modelo||'')}: ${cjTxt(x)}</div>`).join('')}</td><td><div class="act"><button data-edit="${esc(e.id)}">Editar</button><button class="g" data-gpdf="${esc(e.id)}">${e.garantia_enviada?'Reenviar garantía':'Enviar garantía'}</button><button data-gv="${esc(e.id)}">Dar voucher</button><button data-fga="${esc(e.id)}">Reclamo</button><button data-undo="${esc(e.id)}">Anular</button></div></td></tr>`}).join('')}</tbody></table>${l.length>S.lim?`<button class="more" data-more>Mostrar más</button>`:''}`}
 
 function rCobros(){const m=$('#mC').value;
@@ -643,14 +646,14 @@ let RES=[],RESK=[];
 function rResumen(){const y=$('#yR').value||String(new Date().getFullYear());const E=eqs(),P=pgs(),G=gas();
  const keys=[...COLS];P.forEach(p=>{const k=claveM(p);if(p.metodo!=='Voucher'&&!keys.includes(k))keys.push(k)});RESK=keys;
  RES=MESES.map((n,i)=>{const m=y+'-'+pad(i+1);const ing=E.filter(e=>(e.fecha_ingreso||'').startsWith(m)),ven=E.filter(e=>isVenta(e)&&(e.fecha_venta||'').startsWith(m)),fal=perdidaMes(m),spd=P.filter(p=>p.sena_perdida&&(p.fecha||'').startsWith(m)).reduce((a,p)=>a+(p.importe_usd||0),0),pm=P.filter(p=>(p.fecha||'').startsWith(m));
-  const cj=difCj(m),fac=ven.reduce((a,e)=>a+(e.precio_venta||0),0),cos=ven.reduce((a,e)=>a+(e.costo||0),0),vou=pm.filter(p=>p.metodo==='Voucher').reduce((a,p)=>a+(p.importe_usd||0),0);
+  const cj=difCj(m),fac=ven.reduce((a,e)=>a+(e.precio_venta||0),0),cos=ven.reduce((a,e)=>a+(e.costo||0),0),vou=ven.reduce((a,e)=>a+vouE(e),0);
   const met={};keys.forEach(k=>met[k]=0);let ar=0;pm.forEach(p=>{if(p.metodo==='Voucher')return;met[claveM(p)]+=p.importe_usd||0;if(p.moneda==='ARS')ar+=p.importe||0});
   const gm=G.filter(g=>(g.fecha||'').startsWith(m)),gt=gm.reduce((a,g)=>a+(g.importe_usd||0),0),gc={};gm.forEach(g=>gc[g.categoria]=(gc[g.categoria]||0)+(g.importe_usd||0));
-  return{n,iu:ing.length,ic:ing.reduce((a,e)=>a+(e.costo||0),0),vu:ven.length,fac,cos,vou,gb:fac-cos,gas:gt,fal,spd,cj,gc,g:fac-cos,cob:pm.filter(p=>p.metodo!=='Voucher').reduce((a,p)=>a+(p.importe_usd||0),0),met,ar}});
+  return{n,iu:ing.length,ic:ing.reduce((a,e)=>a+(e.costo||0),0),vu:ven.length,fac,cos,vou,gb:fac-cos-vou,gas:gt,fal,spd,cj,gc,g:fac-cos-vou,cob:pm.filter(p=>p.metodo!=='Voucher').reduce((a,p)=>a+(p.importe_usd||0),0),met,ar}});
  const T=RES.reduce((a,r)=>{for(const k of ['iu','ic','vu','fac','cos','vou','gb','gas','fal','spd','cj','g','cob','ar'])a[k]+=r[k];keys.forEach(k=>a.met[k]+=r.met[k]);for(const c in r.gc)a.gc[c]=(a.gc[c]||0)+r.gc[c];return a},{n:'Total '+y,iu:0,ic:0,vu:0,fac:0,cos:0,vou:0,gb:0,gas:0,fal:0,spd:0,cj:0,g:0,cob:0,ar:0,gc:{},met:Object.fromEntries(keys.map(k=>[k,0]))});
  const pc=r=>r.fac?Math.round(r.g/r.fac*100)+'%':'—';
- const row=(r,c='')=>`<tr class="${c}"><td>${esc(r.n)}</td><td class="n">${r.iu}</td><td class="n">${usd(r.ic)}</td><td class="n">${r.vu}</td><td class="n">${usd(r.fac)}</td><td class="n">${usd(r.cos)}</td><td class="n ${r.g<0?'neg':'pos'}"><b>${usd(r.g)}</b></td><td class="n">${pc(r)}</td><td class="n">${r.gas?usd(r.gas):''}</td><td class="n">${usd(r.cob)}</td></tr>`;
- $('#tR').innerHTML=`<div class="scroll"><table><thead><tr><th>Mes ${esc(y)}</th><th class="n">Ingresaron</th><th class="n">Compras</th><th class="n">Vendidos</th><th class="n">Facturado</th><th class="n">Costo</th><th class="n">Ganancia neta<div class="mut" style="text-transform:none;font-weight:600">precio − costo</div></th><th class="n">Margen</th><th class="n">Gastos<div class="mut" style="text-transform:none;font-weight:600">salen de Sueldo</div></th><th class="n">Cobrado</th></tr></thead><tbody>${RES.map(r=>row(r)).join('')}${row(T,'tot')}</tbody></table></div>`;
+ const row=(r,c='')=>`<tr class="${c}"><td>${esc(r.n)}</td><td class="n">${r.iu}</td><td class="n">${usd(r.ic)}</td><td class="n">${r.vu}</td><td class="n">${usd(r.fac)}</td><td class="n">${usd(r.cos)}</td><td class="n">${r.vou?'−'+usd(r.vou):''}</td><td class="n ${r.g<0?'neg':'pos'}"><b>${usd(r.g)}</b></td><td class="n">${pc(r)}</td><td class="n">${r.gas?usd(r.gas):''}</td><td class="n">${usd(r.cob)}</td></tr>`;
+ $('#tR').innerHTML=`<div class="scroll"><table><thead><tr><th>Mes ${esc(y)}</th><th class="n">Ingresaron</th><th class="n">Compras</th><th class="n">Vendidos</th><th class="n">Facturado</th><th class="n">Costo</th><th class="n">Vouchers</th><th class="n">Ganancia neta<div class="mut" style="text-transform:none;font-weight:600">precio − costo − voucher</div></th><th class="n">Margen</th><th class="n">Gastos<div class="mut" style="text-transform:none;font-weight:600">salen de Sueldo</div></th><th class="n">Cobrado</th></tr></thead><tbody>${RES.map(r=>row(r)).join('')}${row(T,'tot')}</tbody></table></div>`;
  const cats=Object.keys(T.gc).sort((a,b)=>T.gc[b]-T.gc[a]);
  $('#tR3').innerHTML=cats.length?`<div class="scroll"><table><thead><tr><th>Mes</th>${cats.map(c=>`<th class="n">${esc(c)}</th>`).join('')}<th class="n">Total</th></tr></thead><tbody>${[...RES,T].map((r,i)=>`<tr class="${i===12?'tot':''}"><td>${esc(r.n)}</td>${cats.map(c=>`<td class="n">${r.gc[c]?usd(r.gc[c]):''}</td>`).join('')}<td class="n"><b>${r.gas?usd(r.gas):''}</b></td></tr>`).join('')}</tbody></table></div>`:'<p class="mut">Sin gastos cargados este año.</p>';
  $('#tR2').innerHTML=`<div class="scroll"><table><thead><tr><th>Mes</th>${keys.map(k=>`<th class="n">${esc(k)}</th>`).join('')}<th class="n">Total US$</th><th class="n">Pesos recibidos</th></tr></thead><tbody>${[...RES,T].map((r,i)=>`<tr class="${i===12?'tot':''}"><td>${esc(r.n)}</td>${keys.map(k=>`<td class="n">${r.met[k]?usd(r.met[k]):''}</td>`).join('')}<td class="n"><b>${usd(r.cob)}</b></td><td class="n">${r.ar?ars(r.ar):''}</td></tr>`).join('')}</tbody></table></div>`;
@@ -698,8 +701,8 @@ async function guardarCierres(CI){const falt=CI.filter(c=>!c.guardado);if(!falt.
 const ctaEq=e=>['EFECTIVO','BANCO','PROVEEDOR'].includes(e.pago_cuenta)?e.pago_cuenta:'PROVEEDOR';
 /* ganancia (para control) */
 function capPeriodo(F,pre){const E=eqs(),P=pgs(),en=d=>d&&d>=F&&d.startsWith(pre);
- const ven=E.filter(e=>isVenta(e)&&en(e.fecha_venta));const vb=ven.reduce((a,e)=>a+(e.precio_venta||0)-(e.costo||0),0);
- const vou=P.filter(p=>p.metodo==='Voucher'&&en(p.fecha)).reduce((a,p)=>a+(p.importe_usd||0),0);
+ const ven=E.filter(e=>isVenta(e)&&en(e.fecha_venta));const vb=ven.reduce((a,e)=>a+ganE(e),0);
+ const vou=ven.reduce((a,e)=>a+vouE(e),0);
  const gt=gas().filter(g=>en(g.fecha)).reduce((a,g)=>a+(g.importe_usd||0),0);
  const fal=E.reduce((a,e)=>a+((e.cambio&&e.estado==='VENDIDO'&&en(e.fecha_venta))||(e.estado==='BAJA'&&en(e.baja_fecha))?(e.costo||0):0),0);
  const spd=P.filter(p=>p.sena_perdida&&en(p.fecha)).reduce((a,p)=>a+(p.importe_usd||0),0);
@@ -752,7 +755,7 @@ function rCapital(){const C=S.cap;
  const pat=mer-deu+A.SUELDO+gvMes+A.EFECTIVO+A.BANCO;
  $('#capK').innerHTML=`<div class="ckg tres">
   ${card('Debés al proveedor',deu,`Costo mayorista de ${nCon} ${nCon===1?'equipo':'equipos'} en consignación sin vender`,'dn')}
-  ${card('Ganancias netas del mes de '+mesN.toLowerCase(),gvMes,`${gMes.n} ${gMes.n===1?'teléfono vendido':'teléfonos vendidos'} del 1 al ${finMes}: precio de venta − costo mayorista · se suman a Sueldo al cerrar el mes${CI.length?` · ${MESES[+CI[CI.length-1].k.slice(5)-1].toLowerCase()} ya acreditado: ${usd(CI[CI.length-1].gan)}`:''}`,gvMes<0?'dn':'up')}
+  ${card('Ganancias netas del mes de '+mesN.toLowerCase(),gvMes,`${gMes.n} ${gMes.n===1?'teléfono vendido':'teléfonos vendidos'} del 1 al ${finMes}: precio de venta − costo mayorista${gMes.vou?' − vouchers de cada venta':''} · se suman a Sueldo al cerrar el mes${CI.length?` · ${MESES[+CI[CI.length-1].k.slice(5)-1].toLowerCase()} ya acreditado: ${usd(CI[CI.length-1].gan)}`:''}`,gvMes<0?'dn':'up')}
   ${card('Sueldo disponible',A.SUELDO,`Al ${fd(SF)} ${usd(I.SUELDO)}${CI.length?` + ${CI.length} ${CI.length===1?'cierre':'cierres'} ${usd(sueCer)}`:''}${gS?' − gastos '+usd(gS):''}${eS?' + ingresos '+usd(eS):''}${rS?' − salidas '+usd(rS):''}`,'sue')}
  </div>
  <div class="ckg tres" style="margin-top:10px">
@@ -765,8 +768,8 @@ function rCapital(){const C=S.cap;
  ${(()=>{const L=eqs().filter(e=>isVenta(e)&&(e.fecha_venta||'').startsWith(mesAct)).sort((a,b)=>a.fecha_venta.localeCompare(b.fecha_venta));
   const vouE=e=>pgs().filter(p=>p.metodo==='Voucher'&&p.equipo_id===e.id).reduce((a,p)=>a+(p.importe_usd||0),0),cjE=e=>canjes().filter(x=>x.canje_venta===e.id).reduce((a,x)=>a+cjDif(x),0);
   if(!L.length)return'<p class="mut">Todavía no hay ventas este mes.</p>';
-  const R=L.map(e=>({e,v:0,c:0,g:(e.precio_venta||0)-(e.costo||0)})),tot=R.reduce((a,r)=>a+r.g,0),otros=0;
-  const hayV=false,hayC=false;
+  const R=L.map(e=>({e,v:vouE(e),c:0,g:ganE(e)})),tot=R.reduce((a,r)=>a+r.g,0),otros=0;
+  const hayV=R.some(r=>r.v),hayC=false;
   return`<div class="scroll" style="max-height:460px;overflow:auto"><table class="cuenta"><thead><tr><th>Fecha</th><th>Equipo</th><th>Cliente</th><th class="n">Precio de venta</th><th class="n">Costo mayorista</th>${hayV?'<th class="n">Voucher</th>':''}${hayC?'<th class="n">Dif. canje</th>':''}<th class="n">Ganancia neta</th></tr></thead><tbody>${R.map(r=>`<tr><td>${fd(r.e.fecha_venta)}</td><td>${esc(eqTxt(r.e))}<div class="mut">${esc(r.e.imei||'')}</div></td><td>${esc(r.e.cliente||'')}</td><td class="n">${usd(r.e.precio_venta)}</td><td class="n">−${usd(r.e.costo)}</td>${hayV?`<td class="n">${r.v?'−'+usd(r.v):''}</td>`:''}${hayC?`<td class="n">${r.c?(r.c>0?'+':'−')+usd(Math.abs(r.c)):''}</td>`:''}<td class="n ${r.g<0?'neg':'pos'}"><b>${usd(r.g)}</b></td></tr>`).join('')}
    ${Math.abs(otros)>=.01?`<tr><td colspan="${5+(hayV?1:0)+(hayC?1:0)}">${[gMes.fal?'Fallas (cambios por garantía y bajas) −'+usd(gMes.fal):'',gMes.spd?'Señas perdidas +'+usd(gMes.spd):''].filter(Boolean).join(' · ')||'Otros ajustes del mes'}</td><td class="n ${otros<0?'neg':''}">${otros<0?'−':'+'}${usd(Math.abs(otros))}</td></tr>`:''}
    <tr class="tot"><td colspan="${5+(hayV?1:0)+(hayC?1:0)}">Ganancias netas del mes de ${mesN.toLowerCase()} (${L.length} ${L.length===1?'venta':'ventas'})</td><td class="n">${usd(gvMes)}</td></tr></tbody></table></div>
@@ -791,7 +794,7 @@ function rCapital(){const C=S.cap;
  ${A.EFECTIVO<0||A.BANCO<0||A.SUELDO<0?`<p class="warn">Una cuenta quedó en negativo. Revisá el saldo inicial y de qué cuenta salieron los gastos.</p>`:''}`;
 
  let acu=I.SUELDO;const HR=CI.map(c=>{const gs=gasSue(c.k),ms=movSue(c.k),rs=ms.s-ms.e;acu+=c.gan-gs-rs;return{...c,gs,rs,acu,cer:true}});{const gs=gasSue(mesAct),ms=movSue(mesAct),rs=ms.s-ms.e;HR.push({k:mesAct,n:gMes.n,gan:gvMes,gt:gMes.gt,neta:gMes.neta,gs,rs,acu:acu+gvMes-gs-rs,cer:false})}
- $('#capT').innerHTML=`<div class="scroll"><table><thead><tr><th>Mes</th><th class="n">Teléfonos vendidos</th><th class="n">Ganancias netas</th><th class="n sepl">Gastos (de Sueldo)</th><th class="n">Movimientos</th><th class="n">Sueldo disponible</th><th>Estado</th></tr></thead><tbody><tr><td>Sueldo al ${fd(SF)}</td><td></td><td></td><td class="n sepl"></td><td></td><td class="n"><b>${usd(I.SUELDO)}</b></td><td class="mut">Base</td></tr>${HR.map(r=>`<tr><td style="white-space:nowrap">${esc(MESES[+r.k.slice(5)-1]+' '+r.k.slice(0,4))}</td><td class="n">${r.n}</td><td class="n ${r.gan<0?'neg':'pos'}"><b>${usd(r.gan)}</b></td><td class="n sepl">${r.gs?'−'+usd(r.gs):''}</td><td class="n ${r.rs>0?'neg':''}">${r.rs?(r.rs>0?'−':'+')+usd(Math.abs(r.rs)):''}</td><td class="n"><b>${usd(r.acu)}</b>${r.cer?'':'<div class="mut">al cerrar</div>'}</td><td>${r.cer?`<span class="tag t-ok">Acreditado a Sueldo</span>${r.fecha?`<div class="mut">${fd(r.fecha)}</div>`:''}${r.guardado&&Math.abs(r.vivo-r.gan)>=.01?`<div class="mut" style="color:var(--am)">Después del cierre se cargaron ventas de este mes por ${r.vivo-r.gan>0?'+':'−'}${usd(Math.abs(r.vivo-r.gan))}: no se acreditaron.</div>`:''}`:'<span class="tag t-am">En curso</span>'}</td></tr>`).join('')}</tbody></table></div><p class="mut">Cada mes se cierra solo cuando empieza el siguiente: sus ganancias netas (precio de venta − costo mayorista de cada teléfono) se acreditan a Sueldo una sola vez y el importe queda guardado. El mes nuevo arranca en cero. De Sueldo se restan todos los gastos, y se suman o restan las transferencias internas, retiros y aportes.</p>`;
+ $('#capT').innerHTML=`<div class="scroll"><table><thead><tr><th>Mes</th><th class="n">Teléfonos vendidos</th><th class="n">Ganancias netas</th><th class="n sepl">Gastos (de Sueldo)</th><th class="n">Movimientos</th><th class="n">Sueldo disponible</th><th>Estado</th></tr></thead><tbody><tr><td>Sueldo al ${fd(SF)}</td><td></td><td></td><td class="n sepl"></td><td></td><td class="n"><b>${usd(I.SUELDO)}</b></td><td class="mut">Base</td></tr>${HR.map(r=>`<tr><td style="white-space:nowrap">${esc(MESES[+r.k.slice(5)-1]+' '+r.k.slice(0,4))}</td><td class="n">${r.n}</td><td class="n ${r.gan<0?'neg':'pos'}"><b>${usd(r.gan)}</b></td><td class="n sepl">${r.gs?'−'+usd(r.gs):''}</td><td class="n ${r.rs>0?'neg':''}">${r.rs?(r.rs>0?'−':'+')+usd(Math.abs(r.rs)):''}</td><td class="n"><b>${usd(r.acu)}</b>${r.cer?'':'<div class="mut">al cerrar</div>'}</td><td>${r.cer?`<span class="tag t-ok">Acreditado a Sueldo</span>${r.fecha?`<div class="mut">${fd(r.fecha)}</div>`:''}${r.guardado&&Math.abs(r.vivo-r.gan)>=.01?`<div class="mut" style="color:var(--am)">Después del cierre se cargaron ventas de este mes por ${r.vivo-r.gan>0?'+':'−'}${usd(Math.abs(r.vivo-r.gan))}: no se acreditaron.</div>`:''}`:'<span class="tag t-am">En curso</span>'}</td></tr>`).join('')}</tbody></table></div><p class="mut">Cada mes se cierra solo cuando empieza el siguiente: sus ganancias netas (precio de venta − costo mayorista − voucher de cada teléfono) se acreditan a Sueldo una sola vez y el importe queda guardado. El mes nuevo arranca en cero. De Sueldo se restan todos los gastos, y se suman o restan las transferencias internas, retiros y aportes.</p>`;
  const M=[...(C.movs||[])].sort((a,b)=>(b.fecha||'').localeCompare(a.fecha||''));
  const ctaTxt=m=>esPase(m)?`${CTAN[movCta(m)]} → ${CTAN[movDest(m)]}`:CTAN[movCta(m)];
  $('#capM').innerHTML=M.length?`<table class="stack"><thead><tr><th>Fecha</th><th>Tipo</th><th>Cuenta</th><th>Detalle</th><th class="n">Importe</th><th></th></tr></thead><tbody>${M.map(m=>`<tr><td>${fd(m.fecha)}${m.fecha<F?'<div class="mut">antes del saldo inicial: no cuenta</div>':''}${movNoCuenta(m)?'<div class="mut">no cuenta: Sueldo solo suma cierres</div>':''}</td><td>${esc(MOVN[m.tipo]||m.tipo)}</td><td>${esc(ctaTxt(m))}</td><td>${esc(m.nota||'')}</td><td class="n ${esPase(m)?'':movSig(m)<0?'neg':'pos'}">${usd(esPase(m)?m.importe:movSig(m))}</td><td><div class="act"><button data-ecm="${esc(m.id)}">Editar</button><button data-dcm="${esc(m.id)}">Borrar</button></div></td></tr>`).join('')}</tbody></table>`:'<p class="mut">Todavía no hay movimientos.</p>'}
@@ -806,7 +809,7 @@ function abrirCm(id,tipo){if(!need())return;cmId=id;const f=$('#fCm'),m=id?(S.ca
 function rAudit(y){const sel=$('#aM');if(sel.options.length!==12||sel.dataset.y!==y){const v=sel.value;sel.innerHTML=MESES.map((n,i)=>`<option value="${y}-${pad(i+1)}">${n} ${y}</option>`).join('');sel.dataset.y=y;sel.value=v&&v.startsWith(y)?v:(hoy().startsWith(y)?hoy().slice(0,7):y+'-12')}
  const m=sel.value,E=eqs(),P=pgs(),en=d=>(d||'').startsWith(m),r=RES[+m.slice(5)-1];
  const ven=E.filter(e=>isVenta(e)&&en(e.fecha_venta)).sort((a,b)=>a.fecha_venta.localeCompare(b.fecha_venta));
- const vou=P.filter(p=>p.metodo==='Voucher'&&en(p.fecha)),gs=gas().filter(g=>en(g.fecha)).sort((a,b)=>a.fecha.localeCompare(b.fecha));
+ const vou=P.filter(p=>p.metodo==='Voucher'&&ven.some(e=>e.id===p.equipo_id)),gs=gas().filter(g=>en(g.fecha)).sort((a,b)=>a.fecha.localeCompare(b.fecha));
  const fal=E.filter(e=>(e.cambio&&e.estado==='VENDIDO'&&en(e.fecha_venta))||(e.estado==='BAJA'&&en(e.baja_fecha)));
  const spd=P.filter(p=>p.sena_perdida&&en(p.fecha)),cjs=canjes().filter(e=>en(e.canje_fecha));
  const S_=a=>a.reduce((x,y)=>x+y,0),fac=S_(ven.map(e=>e.precio_venta||0)),cos=S_(ven.map(e=>e.costo||0)),tv=S_(vou.map(p=>p.importe_usd||0)),tg=S_(gs.map(g=>g.importe_usd||0)),tf=S_(fal.map(e=>e.costo||0)),ts=S_(spd.map(p=>p.importe_usd||0)),tc=S_(cjs.map(cjDif));
@@ -816,18 +819,17 @@ function rAudit(y){const sel=$('#aM');if(sel.options.length!==12||sel.dataset.y!
  $('#tA').innerHTML=`<div class="duo"><div><h3>Cuenta de ${esc(MESES[+m.slice(5)-1].toLowerCase())}</h3><table class="cuenta"><tbody>
   ${lin('','Precio de venta de los teléfonos',fac,ven.length+' ventas')}
   ${lin('−','Costo mayorista',-cos)}
-  <tr class="tot"><td>= Ganancia neta (= ganancia bruta)</td><td class="n ${fac-cos<0?'neg':''}">${usd(fac-cos)}</td></tr>
- </tbody></table><p class="mut">${Math.abs(fac-cos-r.g)<.01?'✓ Coincide con la tabla de arriba, con Capital y con el encabezado.':'⚠ No coincide con la tabla de arriba ('+usd(r.g)+').'}</p>
+  ${tv?lin('−','Vouchers usados en esas ventas',-tv,vou.length):''}
+  <tr class="tot"><td>= Ganancia neta (suma de la ganancia de cada venta)</td><td class="n ${fac-cos-tv<0?'neg':''}">${usd(fac-cos-tv)}</td></tr>
+ </tbody></table><p class="mut">${Math.abs(fac-cos-tv-r.g)<.01?'✓ Coincide con la tabla de arriba, con Capital y con el encabezado.':'⚠ No coincide con la tabla de arriba ('+usd(r.g)+').'}</p>
  <h3>No afectan la ganancia neta</h3><table class="cuenta"><tbody>
   <tr><td>Gastos <span class="mut">(${gs.length})</span><div class="mut">Se descuentan de tu Sueldo</div></td><td class="n">${usd(tg)}</td></tr>
-  ${tv?`<tr><td>Vouchers usados como pago <span class="mut">(${vou.length})</span></td><td class="n">${usd(tv)}</td></tr>`:''}
   ${tc?`<tr><td>Diferencias de planes canje <span class="mut">(${cjs.length})</span><div class="mut">Corresponden al proveedor</div></td><td class="n">${tc>0?'+':'−'}${usd(Math.abs(tc))}</td></tr>`:''}
   ${tf?`<tr><td>Fallas <span class="mut">(${fal.length})</span></td><td class="n">${usd(tf)}</td></tr>`:''}
   ${ts?`<tr><td>Señas perdidas <span class="mut">(${spd.length})</span></td><td class="n">${usd(ts)}</td></tr>`:''}
  </tbody></table></div>
  <div><h3>Detalle de cada concepto</h3>
-  ${det('Ventas',['Fecha','Equipo','Cliente','Precio','Costo','Dif.'],ven.map(e=>`<tr><td>${fd(e.fecha_venta)}</td><td>${esc(eqTxt(e))}${e.cambio?' <span class="mut">· cambio por garantía</span>':''}</td><td>${esc(e.cliente||'')}</td><td class="n">${usd(e.precio_venta)}</td><td class="n">${usd(e.costo)}</td><td class="n ${(e.precio_venta||0)-(e.costo||0)<0?'neg':''}">${usd((e.precio_venta||0)-(e.costo||0))}</td></tr>`),usd(fac-cos))}
-  ${det('Vouchers',['Fecha','Cliente','Equipo','US$'],vou.map(p=>`<tr><td>${fd(p.fecha)}</td><td>${esc(p.cliente||'')}</td><td>${esc(eqN(p.equipo_id))}</td><td class="n">−${usd(p.importe_usd)}</td></tr>`),'−'+usd(tv))}
+  ${det('Ventas',['Fecha','Equipo','Cliente','Precio','Costo','Voucher','Ganancia'],ven.map(e=>`<tr><td>${fd(e.fecha_venta)}</td><td>${esc(eqTxt(e))}${e.cambio?' <span class="mut">· cambio por garantía</span>':''}</td><td>${esc(e.cliente||'')}</td><td class="n">${usd(e.precio_venta)}</td><td class="n">${usd(e.costo)}</td><td class="n">${vouE(e)?'−'+usd(vouE(e)):''}</td><td class="n ${ganE(e)<0?'neg':''}">${usd(ganE(e))}</td></tr>`),usd(fac-cos-tv))}
   ${det('Gastos',['Fecha','Categoría','Detalle','US$'],gs.map(g=>`<tr><td>${fd(g.fecha)}</td><td>${esc(g.categoria||'')}</td><td>${esc(g.detalle||'')}</td><td class="n">−${usd(g.importe_usd)}</td></tr>`),'−'+usd(tg))}
   ${det('Fallas',['Fecha','Equipo','Tipo','Costo'],fal.map(e=>`<tr><td>${fd(e.estado==='BAJA'?e.baja_fecha:e.fecha_venta)}</td><td>${esc(eqTxt(e))}</td><td>${e.estado==='BAJA'?'Dado de baja':'Entregado como cambio'}</td><td class="n">−${usd(e.costo)}</td></tr>`),'−'+usd(tf))}
   ${det('Señas perdidas',['Fecha','Cliente','Equipo','US$'],spd.map(p=>`<tr><td>${fd(p.fecha)}</td><td>${esc(p.cliente||'')}</td><td>${esc(eqN(p.equipo_id))}</td><td class="n">+${usd(p.importe_usd)}</td></tr>`),'+'+usd(ts))}
@@ -852,7 +854,7 @@ function rEstad(y){const sel=$('#pE');if(sel.options.length<13)MESES.forEach((n,
  const VP=per?V.filter(e=>e.fecha_venta.slice(5,7)===per):V;
  const lbl=per?MESES[+per-1]+' '+y:'el año '+y;
  if(!VP.length){$('#kE').innerHTML='';$('#tE1').innerHTML=`<div class="empty">No hay ventas en ${esc(lbl)}${tipo?' con ese filtro':''}.</div>`;$('#tE2').innerHTML='';$('#tE3').innerHTML='';return}
- const gan=e=>(e.precio_venta||0)-(e.costo||0),dias=e=>e.fecha_ingreso&&e.fecha_venta?Math.max(0,Math.round((new Date(e.fecha_venta)-new Date(e.fecha_ingreso))/864e5)):null;
+ const gan=ganE,dias=e=>e.fecha_ingreso&&e.fecha_venta?Math.max(0,Math.round((new Date(e.fecha_venta)-new Date(e.fecha_ingreso))/864e5)):null;
  const nN=VP.filter(esNuevo).length,nU=VP.length-nN,fac=VP.reduce((a,e)=>a+(e.precio_venta||0),0),gt=VP.reduce((a,e)=>a+gan(e),0);
  const ds=VP.map(dias).filter(d=>d!=null),dp=ds.length?Math.round(ds.reduce((a,b)=>a+b,0)/ds.length):null;
  const G={};VP.forEach(e=>{const k=nom(e);const g=G[k]||(G[k]={k,o:ord(e),n:0,nu:0,us:0,fac:0,gan:0,d:[]});g.n++;esNuevo(e)?g.nu++:g.us++;g.fac+=e.precio_venta||0;g.gan+=gan(e);const d=dias(e);if(d!=null)g.d.push(d)});
@@ -1250,8 +1252,8 @@ $('#capM').addEventListener('click',ev=>{const b=ev.target.closest('button');if(
  if(ds.ecm)abrirCm(ds.ecm);else if(ds.dcm&&need())confirmar(b,'¿Seguro?',()=>safe(async()=>{const d={...S.cap,movs:(S.cap.movs||[]).filter(x=>x.id!==ds.dcm)};await retry(()=>db.doc('config/capital').set(d));S.cap=d;render()}))});
 $('#cpP').onclick=async()=>{const t=PROV.map(filaProv).join('\n'),bt=$('#cpP');
  try{await navigator.clipboard.writeText(t);bt.textContent='¡Copiado! '+PROV.length+' filas'}catch(e){bt.textContent='No se pudo copiar'}setTimeout(()=>bt.textContent='Copiar para Sheets',2500)};
-$('#cpR').onclick=async()=>{const h=['Mes','Ingresaron','Compras US$','Vendidos','Facturado US$','Costo US$','Ganancia neta US$','Gastos (de Sueldo) US$','Cobrado US$',...RESK.map(k=>k+' US$'),'Pesos recibidos'];
- const t=[h,...RES.map(r=>[r.n,r.iu,r.ic,r.vu,r.fac,r.cos,r.g,r.gas,r.cob,...RESK.map(k=>Math.round(r.met[k]*100)/100),r.ar])].map(r=>r.join('\t')).join('\n');
+$('#cpR').onclick=async()=>{const h=['Mes','Ingresaron','Compras US$','Vendidos','Facturado US$','Costo US$','Vouchers US$','Ganancia neta US$','Gastos (de Sueldo) US$','Cobrado US$',...RESK.map(k=>k+' US$'),'Pesos recibidos'];
+ const t=[h,...RES.map(r=>[r.n,r.iu,r.ic,r.vu,r.fac,r.cos,r.vou,r.g,r.gas,r.cob,...RESK.map(k=>Math.round(r.met[k]*100)/100),r.ar])].map(r=>r.join('\t')).join('\n');
  try{await navigator.clipboard.writeText(t);$('#cpR').textContent='¡Copiado!'}catch(e){$('#cpR').textContent='No se pudo copiar'}setTimeout(()=>$('#cpR').textContent='Copiar para Sheets',2000)};
 
 /* ---------- conexión (Supabase) ---------- */
