@@ -6,7 +6,7 @@
 <title>Gestión KB</title>
 <link rel="icon" href="icon180.png"><link rel="apple-touch-icon" href="icon180.png">
 <meta name="theme-color" content="#0b2540">
-<meta name="kb-version" content="20261216232631">
+<meta name="kb-version" content="20261216233526">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700;800&display=swap" rel="stylesheet">
 <style>
@@ -394,9 +394,10 @@ textarea{min-height:180px;font-family:ui-monospace,monospace;font-size:14px}
 <label class="f">Moneda<select name="moneda"><option value="ARS">Pesos</option><option value="USD">Dólares</option></select></label>
 <label class="f">Importe<input name="importe" inputmode="decimal" required></label>
 <label class="f" id="gCotL">Cotización<input name="cotizacion" inputmode="decimal"></label>
-<label class="f">Se pagó con<select name="cuenta"><option value="EFECTIVO">Efectivo</option><option value="BANCO">Banco / transferencia</option><option value="SUELDO">De mi Sueldo</option></select></label>
+<input type="hidden" name="cuenta" value="SUELDO">
 </div>
 <div class="box" id="gUsd"></div>
+<p class="mut">Los gastos se descuentan de tu Sueldo.</p>
 <div class="err" id="eGas"></div>
 <div class="ft"><button type="button" data-close>Cancelar</button><button class="g" type="submit">Guardar</button></div>
 </form></dialog>
@@ -676,7 +677,8 @@ const stockHoy=()=>eqs().filter(e=>STK.includes(e.estado)).reduce((a,e)=>a+(e.co
 const esPase=m=>m.tipo==='TRANSF'||m.tipo==='SUELDO'||m.tipo==='GANANCIA';
 const movSig=m=>esPase(m)?0:(m.tipo==='RETIRO'||m.tipo==='AJUSTE-'?-1:1)*(m.importe||0);
 const MOVN={RETIRO:'Retiro de socios',APORTE:'Aporte de capital','AJUSTE+':'Ajuste a favor','AJUSTE-':'Ajuste en contra',TRANSF:'Pase entre cuentas',SUELDO:'Cobro de sueldo',GANANCIA:'Cobro de ganancias'};
-const ctaGas=g=>g.cuenta==='BANCO'?'BANCO':g.cuenta==='SUELDO'||g.cuenta==='PROVEEDOR'?'SUELDO':'EFECTIVO';
+/* todos los gastos salen de Sueldo */
+const ctaGas=g=>'SUELDO';
 /* Sueldo solo acepta salidas: retiros y pases desde Sueldo hacia efectivo/bancos */
 const retSue=m=>movCta(m)==='SUELDO'&&(m.tipo==='RETIRO'||m.tipo==='TRANSF')&&!(m.tipo==='TRANSF'&&movDest(m)==='SUELDO');
 const movNoCuenta=m=>m.tipo==='GANANCIA';
@@ -757,7 +759,7 @@ function rCapital(){const C=S.cap;
   <div><h3>Sueldo</h3><table class="cuenta"><tbody>
    <tr><td>Sueldo al ${fd(SF)}<div class="mut">Lo que tenías acumulado a esa fecha</div></td><td class="n">${usd(I.SUELDO)}</td></tr>
    ${CI.map(c=>`<tr><td>+ Cierre de ${esc(MESES[+c.k.slice(5)-1].toLowerCase()+' '+c.k.slice(0,4))}<div class="mut">Ganancia neta de ${c.n} ${c.n===1?'venta':'ventas'}</div></td><td class="n ${c.gan<0?'neg':''}">${c.gan<0?'−':'+'}${usd(Math.abs(c.gan))}</td></tr>`).join('')}
-   ${gS?`<tr><td>− Gastos pagados con Sueldo</td><td class="n neg">−${usd(gS)}</td></tr>`:''}
+   ${gS?`<tr><td>− Gastos</td><td class="n neg">−${usd(gS)}</td></tr>`:''}
    ${eS?`<tr><td>+ Plata que entró a Sueldo<div class="mut">Transferencias internas y aportes</div></td><td class="n">+${usd(eS)}</td></tr>`:''}
    ${rS?`<tr><td>− Plata que salió de Sueldo<div class="mut">Retiros y transferencias a efectivo o bancos</div></td><td class="n neg">−${usd(rS)}</td></tr>`:''}
    <tr class="tot"><td>Sueldo disponible</td><td class="n ${A.SUELDO<0?'neg':''}">${usd(A.SUELDO)}</td></tr>
@@ -772,7 +774,7 @@ function rCapital(){const C=S.cap;
  ${A.EFECTIVO<0||A.BANCO<0||A.SUELDO<0?`<p class="warn">Una cuenta quedó en negativo. Revisá el saldo inicial y de qué cuenta salieron los gastos.</p>`:''}`;
 
  let acu=I.SUELDO;const HR=CI.map(c=>{const gs=gasSue(c.k),ms=movSue(c.k),rs=ms.s-ms.e;acu+=c.gan-gs-rs;return{...c,gs,rs,acu,cer:true}});{const gs=gasSue(mesAct),ms=movSue(mesAct),rs=ms.s-ms.e;HR.push({k:mesAct,n:gMes.n,gan:gvMes,gt:gMes.gt,neta:gMes.neta,gs,rs,acu:acu+gvMes-gs-rs,cer:false})}
- $('#capT').innerHTML=`<div class="scroll"><table><thead><tr><th>Mes</th><th class="n">Teléfonos vendidos</th><th class="n">Ganancia neta de ventas</th><th class="n">Gastos del mes</th><th class="n">Resultado después de gastos</th><th class="n sepl">Gastos con Sueldo</th><th class="n">Movimientos</th><th class="n">Sueldo disponible</th><th>Estado</th></tr></thead><tbody><tr><td>Sueldo al ${fd(SF)}</td><td></td><td></td><td></td><td></td><td class="n sepl"></td><td></td><td class="n"><b>${usd(I.SUELDO)}</b></td><td class="mut">Base</td></tr>${HR.map(r=>`<tr><td style="white-space:nowrap">${esc(MESES[+r.k.slice(5)-1]+' '+r.k.slice(0,4))}</td><td class="n">${r.n}</td><td class="n ${r.gan<0?'neg':'pos'}"><b>${usd(r.gan)}</b></td><td class="n">${r.gt?'−'+usd(r.gt):''}</td><td class="n ${r.neta<0?'neg':''}">${usd(r.neta)}</td><td class="n sepl">${r.gs?'−'+usd(r.gs):''}</td><td class="n ${r.rs>0?'neg':''}">${r.rs?(r.rs>0?'−':'+')+usd(Math.abs(r.rs)):''}</td><td class="n"><b>${usd(r.acu)}</b>${r.cer?'':'<div class="mut">al cerrar</div>'}</td><td>${r.cer?'<span class="tag t-ok">Cerrado</span>':'<span class="tag t-am">En curso</span>'}</td></tr>`).join('')}</tbody></table></div><p class="mut">Cada mes se cierra solo cuando empieza el siguiente: su ganancia neta de ventas (ganancias − pérdidas de cada teléfono, fallas y vouchers) se suma a Sueldo. De Sueldo se restan los gastos cargados “De mi Sueldo”, y se suman o restan las transferencias internas, retiros y aportes. Los demás gastos salen de efectivo o bancos.</p>`;
+ $('#capT').innerHTML=`<div class="scroll"><table><thead><tr><th>Mes</th><th class="n">Teléfonos vendidos</th><th class="n">Ganancia neta de ventas</th><th class="n">Gastos del mes</th><th class="n">Resultado después de gastos</th><th class="n sepl">Gastos (de Sueldo)</th><th class="n">Movimientos</th><th class="n">Sueldo disponible</th><th>Estado</th></tr></thead><tbody><tr><td>Sueldo al ${fd(SF)}</td><td></td><td></td><td></td><td></td><td class="n sepl"></td><td></td><td class="n"><b>${usd(I.SUELDO)}</b></td><td class="mut">Base</td></tr>${HR.map(r=>`<tr><td style="white-space:nowrap">${esc(MESES[+r.k.slice(5)-1]+' '+r.k.slice(0,4))}</td><td class="n">${r.n}</td><td class="n ${r.gan<0?'neg':'pos'}"><b>${usd(r.gan)}</b></td><td class="n">${r.gt?'−'+usd(r.gt):''}</td><td class="n ${r.neta<0?'neg':''}">${usd(r.neta)}</td><td class="n sepl">${r.gs?'−'+usd(r.gs):''}</td><td class="n ${r.rs>0?'neg':''}">${r.rs?(r.rs>0?'−':'+')+usd(Math.abs(r.rs)):''}</td><td class="n"><b>${usd(r.acu)}</b>${r.cer?'':'<div class="mut">al cerrar</div>'}</td><td>${r.cer?'<span class="tag t-ok">Cerrado</span>':'<span class="tag t-am">En curso</span>'}</td></tr>`).join('')}</tbody></table></div><p class="mut">Cada mes se cierra solo cuando empieza el siguiente: su ganancia neta de ventas (ganancias − pérdidas de cada teléfono, fallas y vouchers) se suma a Sueldo. De Sueldo se restan todos los gastos, y se suman o restan las transferencias internas, retiros y aportes.</p>`;
  const M=[...(C.movs||[])].sort((a,b)=>(b.fecha||'').localeCompare(a.fecha||''));
  const ctaTxt=m=>esPase(m)?`${CTAN[movCta(m)]} → ${CTAN[movDest(m)]}`:CTAN[movCta(m)];
  $('#capM').innerHTML=M.length?`<table class="stack"><thead><tr><th>Fecha</th><th>Tipo</th><th>Cuenta</th><th>Detalle</th><th class="n">Importe</th><th></th></tr></thead><tbody>${M.map(m=>`<tr><td>${fd(m.fecha)}${m.fecha<F?'<div class="mut">antes del saldo inicial: no cuenta</div>':''}${movNoCuenta(m)?'<div class="mut">no cuenta: Sueldo solo suma cierres</div>':''}</td><td>${esc(MOVN[m.tipo]||m.tipo)}</td><td>${esc(ctaTxt(m))}</td><td>${esc(m.nota||'')}</td><td class="n ${esPase(m)?'':movSig(m)<0?'neg':'pos'}">${usd(esPase(m)?m.importe:movSig(m))}</td><td><div class="act"><button data-ecm="${esc(m.id)}">Editar</button><button data-dcm="${esc(m.id)}">Borrar</button></div></td></tr>`).join('')}</tbody></table>`:'<p class="mut">Todavía no hay movimientos.</p>'}
@@ -962,7 +964,7 @@ $('#wCopy').onclick=async()=>{const {ok}=cliFiltrados();const ns=[...new Set([..
 let gasId=null;
 const gCalc=()=>{const f=$('#fGas'),ar=f.moneda.value==='ARS',imp=num(f.importe.value),c=num(f.cotizacion.value);$('#gCotL').hidden=!ar;$('#gUsd').innerHTML=imp?(ar?(c?`Equivale a <b>${esc(usd(imp/c))}</b>`:'<span class="neg">Falta la cotización</span>'):`<b>${esc(usd(imp))}</b>`):'<span class="mut">Se descuenta de la ganancia del mes de la fecha.</span>'};
 function abrirGas(id){if(!need())return;gasId=id;const f=$('#fGas'),g=id?S.ga.get(id):null;f.reset();$('#eGas').textContent='';$('#hGas').textContent=id?'Editar gasto':'Nuevo gasto';
- if(g){f.fecha.value=g.fecha;f.categoria.value=g.categoria;f.detalle.value=g.detalle||'';f.moneda.value=g.moneda;f.importe.value=g.importe;f.cotizacion.value=g.cotizacion||cotHoy()||'';f.cuenta.value=g.cuenta==='BANCO'?'BANCO':g.cuenta==='SUELDO'||g.cuenta==='PROVEEDOR'?'SUELDO':'EFECTIVO'}else{f.fecha.value=hoy();f.cotizacion.value=cotHoy()||''}
+ if(g){f.fecha.value=g.fecha;f.categoria.value=g.categoria;f.detalle.value=g.detalle||'';f.moneda.value=g.moneda;f.importe.value=g.importe;f.cotizacion.value=g.cotizacion||cotHoy()||'';f.cuenta.value='SUELDO'}else{f.fecha.value=hoy();f.cotizacion.value=cotHoy()||''}
  gCalc();$('#dGas').showModal()}
 $('#bGas').onclick=()=>abrirGas(null);$('#fGas').addEventListener('input',gCalc);
 $('#fGas').onsubmit=async ev=>{ev.preventDefault();const f=ev.target,mo=f.moneda.value,imp=num(f.importe.value),c=mo==='ARS'?num(f.cotizacion.value):0;
